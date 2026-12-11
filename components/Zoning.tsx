@@ -2,16 +2,24 @@ import React from 'react';
 import { AppState } from '../types';
 import { Counter } from './ui/Counter';
 import { Helper } from './ui/Helper';
+import zoningIcon from '../assets/icons/zoning.png';
 
 interface ZoningProps {
   state: AppState;
-  onUpdate: (updates: Partial<AppState>) => void;
+  onUpdate: (updates: Partial<AppState>) => boolean | void;
 }
 
 export const Zoning: React.FC<ZoningProps> = ({ state, onUpdate }) => {
   return (
     <div className="bg-white rounded-2xl p-4 md:p-8 shadow-sm border border-gray-100 mb-8">
-      <h3 className="text-xl font-bold uppercase mb-6 text-ecto-dark">Зональное управление и датчики</h3>
+      <div className="flex items-center gap-2.5 sm:gap-3.5 mb-6">
+        <img
+          src={zoningIcon}
+          alt=""
+          className="w-9 h-9 sm:w-11 sm:h-11 object-contain flex-shrink-0"
+        />
+        <h3 className="text-lg sm:text-xl font-bold uppercase text-ecto-dark leading-tight">Управление зонами</h3>
+      </div>
       <div className="space-y-8">
         <div className={`flex justify-between items-center py-2 border-b border-gray-50 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>
           <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
@@ -23,8 +31,7 @@ export const Zoning: React.FC<ZoningProps> = ({ state, onUpdate }) => {
           <div className="flex-shrink-0">
             <Counter 
               value={state.baseUnitId === 'ec01105' ? 0 : state.zones} 
-              onChange={(v) => state.baseUnitId !== 'ec01105' && onUpdate({ zones: v })} 
-              max={64} 
+              onChange={(v) => state.baseUnitId !== 'ec01105' ? onUpdate({ zones: v }) : false} 
             />
           </div>
         </div>
@@ -38,7 +45,7 @@ export const Zoning: React.FC<ZoningProps> = ({ state, onUpdate }) => {
           <div className="flex-shrink-0">
             <Counter 
               value={state.baseUnitId === 'ec01105' ? 0 : state.zonesWithTwoSources} 
-              onChange={(v) => state.baseUnitId !== 'ec01105' && onUpdate({ zonesWithTwoSources: v })} 
+              onChange={(v) => state.baseUnitId !== 'ec01105' ? onUpdate({ zonesWithTwoSources: v }) : false} 
               max={state.zones} 
             />
           </div>

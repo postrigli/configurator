@@ -2,16 +2,24 @@ import React from 'react';
 import { AppState } from '../types';
 import { Counter } from './ui/Counter';
 import { Helper } from './ui/Helper';
+import sensorsIcon from '../assets/icons/sensors.png';
 
 interface TemperatureSensorsProps {
   state: AppState;
-  onUpdate: (updates: Partial<AppState>) => void;
+  onUpdate: (updates: Partial<AppState>) => boolean | void;
 }
 
 export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, onUpdate }) => {
   return (
     <div className="bg-white rounded-2xl p-4 md:p-8 shadow-sm border border-gray-100 mb-8">
-      <h3 className="text-xl font-bold uppercase mb-6 text-ecto-dark">Количество датчиков температуры</h3>
+      <div className="flex items-center gap-2.5 sm:gap-3.5 mb-6">
+        <img
+          src={sensorsIcon}
+          alt=""
+          className="w-9 h-9 sm:w-11 sm:h-11 object-contain flex-shrink-0"
+        />
+        <h3 className="text-lg sm:text-xl font-bold uppercase text-ecto-dark leading-tight">Датчики температуры</h3>
+      </div>
       <div className="space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
            <div className="space-y-4">
@@ -76,9 +84,9 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                     onChange={(v) => {
                       const updates: Partial<AppState> = { wiredThermostats: v };
                       if (state.ntcFloorSensors > v) updates.ntcFloorSensors = v;
-                      onUpdate(updates);
+                      return onUpdate(updates);
                     }}
-                    max={64}
+                    max={state.baseUnitId === 'ec01105' ? 64 : undefined}
                  />
                </div>
              </div>
@@ -90,10 +98,8 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                <div className="flex-shrink-0">
                  <Counter
                    value={state.wirelessThermostats}
-                    onChange={(v) => {
-                      onUpdate({ wirelessThermostats: v });
-                    }}
-                    max={64}
+                    onChange={(v) => onUpdate({ wirelessThermostats: v })}
+                    max={state.baseUnitId === 'ec01105' ? 64 : undefined}
                  />
                </div>
              </div>

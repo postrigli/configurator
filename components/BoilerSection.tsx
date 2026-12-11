@@ -3,30 +3,44 @@ import { BOILER_BRANDS } from '../constants';
 import { AppState, ConnectionType } from '../types';
 import { Helper } from './ui/Helper';
 import { CustomSelect } from './ui/CustomSelect';
+import boilerIcon from '../assets/icons/boiler.png';
+import boilerRoomIcon from '../assets/icons/boiler-room.png';
 
 interface BoilerSectionProps {
   baseUnitId?: 'ec01v40' | 'ec01105';
   backupBoiler?: boolean;
+  boilerCascade?: boolean;
   boilerPump?: boolean;
   boilers: AppState['boilers'];
   outdoorSensor: boolean;
-  onUpdate: (updates: Partial<AppState>) => void;
+  onUpdate: (updates: Partial<AppState>) => boolean | void;
 }
 
 export const BoilerSection: React.FC<BoilerSectionProps> = ({ 
   baseUnitId, 
   backupBoiler = false, 
+  boilerCascade = false,
   boilerPump = false, 
   boilers, 
   outdoorSensor, 
   onUpdate 
 }) => {
   const isStart = baseUnitId === 'ec01105';
+  const maxBoilers = isStart ? 1 : 10;
+  const isCascadeLocked = boilers.length >= 3;
+  const isCascadeActive = isCascadeLocked || boilerCascade;
   
   const handleAddBoiler = () => {
-    if (boilers.length < (isStart ? 1 : 5)) {
-      onUpdate({ boilers: [...boilers, { brand: '', model: '', id: Date.now().toString() }] });
+    if (boilers.length < maxBoilers) {
+      const nextBoilers = [...boilers, { brand: '', model: '', id: Date.now().toString() }];
+      onUpdate(nextBoilers.length >= 3 ? { boilers: nextBoilers, boilerCascade: true } : { boilers: nextBoilers });
     }
+  };
+
+  const handleToggleBoilerOption = (index: number, field: 'hasTempSensor' | 'hasPump', checked: boolean) => {
+    const newBoilers = [...boilers];
+    newBoilers[index] = { ...newBoilers[index], [field]: checked };
+    onUpdate({ boilers: newBoilers });
   };
 
   const handleUpdateBoiler = (index: number, field: 'brand' | 'model', value: string) => {
@@ -58,9 +72,16 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
 
   return (
     <div className="bg-white rounded-2xl p-4 md:p-8 shadow-sm border border-gray-100 mb-8">
-      <h3 className="text-xl font-bold uppercase mb-6 text-ecto-dark">
-        {isStart ? 'Оборудование котельной' : 'Источник тепла'}
-      </h3>
+      <div className="flex items-center gap-2.5 sm:gap-3.5 mb-6">
+        <img
+          src={isStart ? boilerRoomIcon : boilerIcon}
+          alt=""
+          className="w-9 h-9 sm:w-11 sm:h-11 object-contain flex-shrink-0"
+        />
+        <h3 className="text-lg sm:text-xl font-bold uppercase text-ecto-dark leading-tight">
+          {isStart ? 'Оборудование котельной' : 'Источник тепла'}
+        </h3>
+      </div>
       
       <div className="space-y-6">
         <label className="font-bold block text-sm md:text-base text-ecto-lightgray uppercase tracking-wider">Котел</label>
@@ -137,6 +158,46 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
                 return null;
               })()}
 
+              {!isStart && boiler.model && (
+                <div className="mt-4 pt-3.5 border-t border-gray-200/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gray-100">
+                    <span className="text-xs sm:text-sm font-medium text-ecto-dark flex items-center min-w-0">
+                      <span>Датчик t°C котла</span>
+                      <Helper text="Отдельный проводной датчик температуры теплоносителя для этого котла. Добавит в корзину датчик температуры теплоносителя." />
+                    </span>
+                    <label className="cursor-pointer flex-shrink-0">
+                      <div className={`w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ${boiler.hasTempSensor ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
+                        <div className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform duration-200 ${boiler.hasTempSensor ? 'translate-x-5' : ''}`}></div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="hidden"
+                        checked={Boolean(boiler.hasTempSensor)}
+                        onChange={(e) => handleToggleBoilerOption(index, 'hasTempSensor', e.target.checked)}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gray-100">
+                    <span className="text-xs sm:text-sm font-medium text-ecto-dark flex items-center min-w-0">
+                      <span>Котловой насос</span>
+                      <Helper text="Управление внешним циркуляционным насосом этого котла. Займет 1 релейный выход в системе ectoControl." />
+                    </span>
+                    <label className="cursor-pointer flex-shrink-0">
+                      <div className={`w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ${boiler.hasPump ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
+                        <div className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform duration-200 ${boiler.hasPump ? 'translate-x-5' : ''}`}></div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="hidden"
+                        checked={Boolean(boiler.hasPump)}
+                        onChange={(e) => handleToggleBoilerOption(index, 'hasPump', e.target.checked)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
               {index > 0 && (
                 <button 
                   onClick={() => handleRemoveBoiler(index)}
@@ -149,7 +210,7 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
            );
         })}
 
-        {boilers.length < (isStart ? 1 : 5) ? (
+        {boilers.length < maxBoilers ? (
           <button 
             onClick={handleAddBoiler}
             className="flex items-center text-sm font-bold text-ecto-blue hover:text-ecto-gold transition-colors mt-2"
@@ -158,6 +219,50 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
             ДОБАВИТЬ КОТЕЛ
           </button>
         ) : null}
+
+        {!isStart && boilers.length >= 2 && (
+          <div className="bg-gray-50 border border-gray-200/80 rounded-xl p-3.5 sm:p-4 mt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="text-sm font-medium text-ecto-dark flex items-center">
+                <span>Режим работы котлов</span>
+                <Helper text="«Основной / резерв» — один котёл основной, второй резервный (датчик гидрострелки не добавляется). «Каскад» — котлы работают совместно на общую гидрострелку; добавит в корзину датчик температуры теплоносителя. При 3 и более котлах каскад активен автоматически." />
+              </div>
+
+              <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-gray-200 w-full sm:w-auto sm:min-w-[260px]">
+                <button
+                  type="button"
+                  disabled={isCascadeLocked}
+                  onClick={() => onUpdate({ boilerCascade: false })}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all text-center whitespace-nowrap ${
+                    !isCascadeActive
+                      ? 'bg-ecto-gold text-white shadow-sm'
+                      : isCascadeLocked
+                        ? 'text-gray-300 cursor-not-allowed'
+                        : 'text-ecto-dark hover:bg-gray-50'
+                  }`}
+                >
+                  Основной / резерв
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdate({ boilerCascade: true })}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold transition-all text-center whitespace-nowrap ${
+                    isCascadeActive
+                      ? 'bg-ecto-gold text-white shadow-sm'
+                      : 'text-ecto-dark hover:bg-gray-50'
+                  }`}
+                >
+                  Каскад
+                </button>
+              </div>
+            </div>
+            {isCascadeLocked && (
+              <p className="text-xs text-gray-500 mt-2">
+                При 3 и более котлах активен каскадный режим — в комплект добавлен датчик гидрострелки.
+              </p>
+            )}
+          </div>
+        )}
 
         {isStart && (
           <>

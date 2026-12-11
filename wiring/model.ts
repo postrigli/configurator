@@ -107,7 +107,7 @@ const BUS_NAME: Partial<Record<ConnectionType, string>> = {
 };
 const START_DIGITAL = [ConnectionType.OPENTHERM, ConnectionType.EBUS, ConnectionType.NAVIEN, ConnectionType.RINNAI, ConnectionType.BSB];
 
-const V40_RELAY_LETTERS = ['A–C', 'D–F', 'G–I'];
+const V40_RELAY_LETTERS = ['ABC', 'DEF', 'GHI'];
 
 // ---------------------------------------------------------------------------
 
@@ -118,11 +118,12 @@ const node = (kind: NodeKind, title: string, extra: Partial<WNode> = {}): WNode 
 const dev = (productId: string, subtitle?: string, extra: Partial<WNode> = {}): WNode =>
   node('device', shortName(productId), { productId, subtitle, ...extra });
 
-type RelayLoad = { n: WNode; kind: LineKind; cable: string };
+type RelayRole = 'neptun' | 'pump' | 'zone' | 'boiler' | 'manual';
+type RelayLoad = { n: WNode; kind: LineKind; cable: string; role?: RelayRole };
 
 const INTERMEDIATE_RELAY_ID = 'ec01061';
 
-const usesSeparateRelayChannel = (id: string) =>
+export const usesSeparateRelayChannel = (id: string) =>
   id !== INTERMEDIATE_RELAY_ID && !neptunModels.some(model => model.id === id);
 
 const neptunModels = [
@@ -500,12 +501,101 @@ export const START_PORT_ORDER = ['CSH', 'PU', 'R1', 'T1', 'T2', 'D1', 'DOP', 'LO
 //    (проводные, радио, LoRa), термостаты, датчики пола;
 //  - датчики безопасности: сначала блок 1, потом блок 2…, потом адресный разветвитель ec01055;
 //  - у каждого блока своя шина ДОП, свои разветвители и своё питание ec01039.
-export const PLANNED_IDS = ['ec01025', 'ec01060', 'ec01055', 'ec01096', 'ec01033', 'ec01039', 'ec01001', 'ec01002', 'ec01003', 'ec01004'];
+export const PLANNED_IDS = ['ec01025', 'ec01060', 'ec01055', 'ec01096', 'ec01033', 'ec01039', 'ec01011', 'ec01001', 'ec01002', 'ec01003', 'ec01004'];
+export const MAX_V40_UNITS = 3;
 export const UNIT_CIRCUITS = 19; // контуров управления на один блок (20 и больше → второй блок)
-const MAX_SPLITTERS_PER_LINE = 6;
-const MAX_EC01055 = 5;
+export const RS485_PER_UNIT = 32; // адресных устройств RS485 на один блок v4.0
+export const EXTRA_CHANNELS_PER_UNIT = 64; // скрытый бюджет доп. каналов многоканальных RS485-устройств на блок v4.0
 export const LORA_PER_UNIT = 32;
-const RADIO_PER_UNIT = 32;
+export const RADIO_PER_UNIT = 32;
+export const PORT123_PER_UNIT = 2;
+
+export const EXTRA_CHANNELS_BY_ID: Record<string, number> = {
+  ec01060: 3, // блок смесит. контуров (1 RS485 + 3 доп. канала)
+  ec01055: 7, // адресный разветвитель на 8 входов (1 RS485 + 7 доп. каналов)
+  ec01025: 9, // блок на 10 реле (1 RS485 + 9 доп. каналов)
+  ec01021: 1, // блок управления 2 розетками (1 RS485 + 1 доп. канал)
+};
+const PASSIVE_DOP_IDS = new Set(['ec01033', 'ec01107']);
+
+export const countBoilerRoomBaseCircuits = (state: AppState, boilerCount: number) =>
+  boilerCount + (state.boilerPump ? 1 : 0) + (state.recirculationPump ? 1 : 0) + (countNeptun(state) > 0 ? 1 : 0);
+
+export const isBoilerCascade = (state: AppState, boilerCount: number) =>
+  boilerCount >= 3 || (boilerCount === 2 && Boolean(state.boilerCascade));
+
+export const countControlCircuits = (state: AppState, boilerCount: number) =>
+  Math.max(state.mixingValves, state.heatingPumps) +
+  countBoilerRoomBaseCircuits(state, boilerCount) +
+  state.zones +
+  Math.min(state.zonesWithTwoSources, state.zones);
+
+export interface V40ResourceUsage {
+  circuits: number;
+  lora: number;
+  radio: number;
+  port123: number;
+  rs485: number;
+  extraChannels: number;
+  contacts: number;
+}
+
+export const getV40ResourceUsage = (state: AppState, items: CartItem[]): V40ResourceUsage => {
+  const boilerCount = state.boilers.filter(b => b.brand).length;
+  let lora = 0;
+  let radio = 0;
+  let port123 = 0;
+  let rs485 = 0;
+  let extraChannels = 0;
+  let contacts = state.ownThermostats;
+
+  for (const item of items) {
+    const qty = item.quantity;
+    if (qty <= 0) continue;
+    const type = item.consumesPort?.type;
+    if (type === 'LORA') lora += qty;
+    else if (type === 'RADIO') radio += qty;
+    else if (type === '123') port123 += qty;
+    else if (type === 'CONTACT') contacts += (item.consumesPort?.amount ?? 1) * qty;
+    else if (type === 'DOP' && !PASSIVE_DOP_IDS.has(item.id)) rs485 += qty;
+
+    const extra = EXTRA_CHANNELS_BY_ID[item.id];
+    if (extra) extraChannels += extra * qty;
+  }
+
+  return {
+    circuits: countControlCircuits(state, boilerCount),
+    lora,
+    radio,
+    port123,
+    rs485,
+    extraChannels,
+    contacts,
+  };
+};
+
+export const checkV40Limits = (state: AppState, items: CartItem[]): string | null => {
+  const u = getV40ResourceUsage(state, items);
+  const maxCircuits = MAX_V40_UNITS * UNIT_CIRCUITS;
+  const maxLora = MAX_V40_UNITS * LORA_PER_UNIT;
+  const maxRadio = MAX_V40_UNITS * RADIO_PER_UNIT;
+  const maxPort123 = MAX_V40_UNITS * PORT123_PER_UNIT;
+  const maxRs485 = MAX_V40_UNITS * RS485_PER_UNIT;
+  const maxExtra = MAX_V40_UNITS * EXTRA_CHANNELS_PER_UNIT;
+  const maxContacts = MAX_V40_UNITS * (5 + MAX_EC01055_PER_UNIT * 8);
+
+  if (u.circuits > maxCircuits) return `Превышен лимит контуров управления (${u.circuits} из ${maxCircuits} для 3 блоков v4.0).`;
+  if (u.lora > maxLora) return `Превышен лимит LoRa-устройств (${u.lora} из ${maxLora} для 3 блоков v4.0).`;
+  if (u.radio > maxRadio) return `Превышен лимит радиоустройств 868 МГц (${u.radio} из ${maxRadio} для 3 блоков v4.0).`;
+  if (u.port123 > maxPort123) return `Превышен лимит выходов 1-2-3 для оповещателей (${u.port123} из ${maxPort123} для 3 блоков v4.0).`;
+  if (u.contacts > maxContacts) return `Превышен лимит контактных входов (${u.contacts} из ${maxContacts} для 3 блоков v4.0).`;
+  if (u.rs485 > maxRs485) return `Превышен лимит устройств на шине RS485 (${u.rs485} из ${maxRs485} для 3 блоков v4.0).`;
+  if (u.extraChannels > maxExtra) return `Превышен лимит каналов многоканальных RS485-устройств для 3 блоков v4.0.`;
+  return null;
+};
+
+const MAX_SPLITTERS_PER_LINE = 6;
+const MAX_EC01055_PER_UNIT = Math.floor(EXTRA_CHANNELS_PER_UNIT / EXTRA_CHANNELS_BY_ID.ec01055); // 9 шт. на блок
 
 export interface PlannedWiring extends WiringModel { counts: Record<string, number> }
 
@@ -575,7 +665,6 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
     const bn = node('load', boilerName(b), { subtitle: boilers.length > 1 ? `котёл ${idx + 1}` : undefined });
     if (type === ConnectionType.RELAY || type === ConnectionType.CONTACTOR) {
       if (type === ConnectionType.CONTACTOR) bn.subtitle = [bn.subtitle, 'через контактор'].filter(Boolean).join(', ');
-      if (qty('ec01011')) bn.subtitle = [bn.subtitle, 'кабель ec01011'].filter(Boolean).join(', ');
       dryBoilers.push(bn);
     } else {
       const a = dev(BOILER_ADAPTER[type!]!, undefined, { kind: 'expander', inTab: 'ДОП' });
@@ -585,7 +674,8 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   });
 
   // ---------------------------------------------------------------- нагрузки 230 В
-  const mk = (title: string, subtitle?: string, kind: LineKind = 'power230', cable = CABLE.power230): RelayLoad => ({ n: node('load', title, { subtitle }), kind, cable });
+  const mk = (title: string, subtitle?: string, kind: LineKind = 'power230', cable = CABLE.power230, role: RelayRole = 'pump'): RelayLoad =>
+    ({ n: node('load', title, { subtitle }), kind, cable, role });
   const loads = new Map<WNode, RelayLoad[]>(U.map(u => [u, []]));
   const C = UNIT_CIRCUITS;
   const used = new Map<WNode, number>(U.map(u => [u, 0]));
@@ -593,8 +683,8 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   const mostRoom = () => [...zoneUnits].sort((a, b) => roomOf(b) - roomOf(a))[0];
 
   // Котельная перегружена (больше 19 контуров) → группами на блок зон: сначала насосы отопления, потом смесители.
-  // Котлы и насос бойлера всегда остаются на блоке 1.
-  const base1 = boilers.length + (state.boilerPump ? 1 : 0);
+  // Котлы, насос бойлера, рециркуляция и краны Neptun всегда остаются на блоке 1.
+  const base1 = countBoilerRoomBaseCircuits(state, boilers.length);
   let pumpsUnit = U0; let mixUnit = U0;
   const u1 = () => Math.max(pumpsUnit === U0 ? state.heatingPumps : 0, mixUnit === U0 ? state.mixingValves : 0) + base1;
   if (N > 1 && u1() > C && state.heatingPumps > 0) pumpsUnit = mostRoom();
@@ -606,12 +696,15 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   }
 
   const boilerPumps: RelayLoad[] = [];
+  boilers.forEach(({ b }, idx) => {
+    if (b.hasPump) boilerPumps.push(mk(boilers.length > 1 ? `Насос котла ${idx + 1}` : 'Котловой насос'));
+  });
   if (state.boilerPump) boilerPumps.push(mk('Насос бойлера ГВС'));
   if (state.recirculationPump) boilerPumps.push(mk('Насос рециркуляции'));
   const boilerLoads = [...boilerPumps];
   const neptun = neptunLoad(state);
-  if (neptun) boilerLoads.push(neptun);
-  manualByType('RELAY').filter(usesSeparateRelayChannel).forEach(id => boilerLoads.push({ n: dev(id, 'добавлено вручную', { kind: 'load' }), kind: 'power230', cable: CABLE.power230 }));
+  if (neptun) boilerLoads.push({ ...neptun, role: 'neptun' });
+  manualByType('RELAY').filter(usesSeparateRelayChannel).forEach(id => boilerLoads.push({ n: dev(id, 'добавлено вручную', { kind: 'load' }), kind: 'power230', cable: CABLE.power230, role: 'manual' }));
   const pumps: RelayLoad[] = [];
   for (let i = 1; i <= state.heatingPumps; i++) pumps.push(mk(`Насос отопления ${i}`));
   loads.get(pumpsUnit)!.push(...pumps);
@@ -624,8 +717,8 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   const zoneGroups: RelayLoad[][] = [];
   for (let i = 1; i <= state.zones; i++) {
     zoneGroups.push(i <= z2
-      ? [mk(`Зона ${i}, 1-й контур`, zoneSub, 'power230', CABLE.zone230), mk(`Зона ${i}, 2-й контур`, zoneSub, 'power230', CABLE.zone230)]
-      : [mk(`Зона ${i}`, zoneSub, 'power230', CABLE.zone230)]);
+      ? [mk(`Зона ${i}, 1-й контур`, zoneSub, 'power230', CABLE.zone230, 'zone'), mk(`Зона ${i}, 2-й контур`, zoneSub, 'power230', CABLE.zone230, 'zone')]
+      : [mk(`Зона ${i}`, zoneSub, 'power230', CABLE.zone230, 'zone')]);
   }
   assignIntermediateRelays(qty(INTERMEDIATE_RELAY_ID), [
     ...pumps,
@@ -649,37 +742,59 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
       g.forEach(l => putZone([U0, ...zoneUnits].find(u => roomOf(u) >= 1) || zoneUnits[zoneUnits.length - 1], [l]));
     });
   }
-  const objects = Math.max(state.mixingValves, state.heatingPumps) + boilers.length + (state.boilerPump ? 1 : 0) + state.zones + state.zonesWithTwoSources;
+  const objects = countControlCircuits(state, boilers.length);
   if (objects > 3 * C) notes.push(`Объектов управления больше ${3 * C} (${objects}): такую систему лучше проработать с инженером ectoControl.`);
 
-  // ---------------------------------------------------------------- реле: сначала ec01025 блока, потом реле блока
+  // ---------------------------------------------------------------- реле: сначала ec01025 (Neptun → насосы → зоны → котлы),
+  // при заполнении ec01025 на встроенные реле ABC / DEF / GHI переносятся сначала котлы, затем насосы, зоны и в последнюю очередь Neptun.
+  // На каждое занятое встроенное реле ABC / DEF / GHI добавляется кабель ec01011.
+  const ec01025Priority: Record<RelayRole, number> = { neptun: 0, pump: 1, zone: 2, manual: 3, boiler: 4 };
+  const onboardPriority: Record<RelayRole, number> = { boiler: 0, pump: 1, zone: 2, manual: 3, neptun: 4 };
+  const roleOf = (l: RelayLoad): RelayRole => l.role || 'manual';
+  const showCable011 = !state.hiddenItems?.includes('ec01011');
+
   let manual025 = manualQty('ec01025');
   let n025 = 0;
   const total025 = () => n025;
   U.forEach((u, ui) => {
     const base = V40_RELAY_LETTERS.map((l, i) => ({ parent: u, portName: `Реле ${i + 1} (${l})`, key: `R${i + 1}`, tab: l }));
-    const ls: RelayLoad[] = [];
-    if (ui === 0) dryBoilers.forEach(bn => {
-      const s = base.shift();
-      if (s) link(s.parent, bn, 'boiler', s.portName, [s.key], [s.tab], CABLE.boilerRelay);
-      else ls.push({ n: bn, kind: 'boiler', cable: CABLE.boilerRelay });
-    });
-    ls.push(...loads.get(u)!);
+    const allLoads: RelayLoad[] = [
+      ...(ui === 0 ? dryBoilers.map(bn => ({ n: bn, kind: 'boiler' as LineKind, cable: CABLE.boilerRelay, role: 'boiler' as RelayRole })) : []),
+      ...loads.get(u)!,
+    ];
     const manualHere = ui === 0 ? manual025 : 0;
-    const needNew = Math.max(0, Math.ceil((ls.length - base.length - manualHere * 10) / 10));
+    const needNew = Math.max(0, Math.ceil((allLoads.length - base.length - manualHere * 10) / 10));
     const exps: WNode[] = [];
     for (let i = 0; i < manualHere + needNew; i++) exps.push(dev('ec01025', undefined, { kind: 'expander', inTab: 'ДОП', outs: Array.from({ length: 10 }, (_, k) => String(k + 1)) }));
     if (ui === 0) manual025 = 0;
     count('ec01025', exps.length); n025 += exps.length;
-    const slots = [...exps.flatMap(e => Array.from({ length: 10 }, (_, k) => ({ parent: e, portName: `Реле ${k + 1}`, key: String(k + 1), tab: String(k + 1) }))), ...base];
-    ls.forEach(l => {
-      const s = slots.shift();
+
+    const expSlots = exps.flatMap(e => Array.from({ length: 10 }, (_, k) => ({ parent: e, portName: `Реле ${k + 1}`, key: String(k + 1), tab: String(k + 1) })));
+    const overflowCount = Math.max(0, allLoads.length - expSlots.length);
+    const onboardLoads = overflowCount > 0
+      ? [...allLoads].sort((a, b) => onboardPriority[roleOf(a)] - onboardPriority[roleOf(b)]).slice(0, overflowCount)
+      : [];
+    const onboardSet = new Set(onboardLoads);
+    const expLoads = allLoads
+      .filter(l => !onboardSet.has(l))
+      .sort((a, b) => ec01025Priority[roleOf(a)] - ec01025Priority[roleOf(b)]);
+
+    expLoads.forEach(l => {
+      const s = expSlots.shift();
       if (!s) { miss(l.n.productId || 'ec01025', 1, `${l.n.title}: нет свободного реле`); return; }
+      link(s.parent, l.n, l.kind, s.portName, [s.key], [s.tab], l.cable);
+    });
+    onboardLoads.forEach(l => {
+      const s = base.shift();
+      if (!s) { miss(l.n.productId || 'ec01025', 1, `${l.n.title}: нет свободного реле`); return; }
+      count('ec01011');
+      if (showCable011) l.n.subtitle = [l.n.subtitle, 'кабель ec01011'].filter(Boolean).join(', ');
       link(s.parent, l.n, l.kind, s.portName, [s.key], [s.tab], l.cable);
     });
     exps.forEach(e => { if (!e.children.length) e.reserve = true; });
     bus(u).relays.push(...exps);
   });
+  count('ec01011', manualQty('ec01011'));
   // номера ec01025 по всей системе
   { let k = 0; U.forEach(u => bus(u).relays.forEach(e => { e.subtitle = num(++k, total025()); })); }
 
@@ -705,7 +820,10 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
     link(u, d, 'temp', t === 3 ? 'Т3/КЛ' : `Т${t}`, [`T${t}`], [`Т${t}`], CABLE.temp);
   };
   const roles: string[] = [];
-  if (boilers.length > 1) roles.push('Каскад, гидрострелка');
+  if (isBoilerCascade(state, boilers.length)) roles.push('Каскад, гидрострелка');
+  boilers.forEach(({ b }, idx) => {
+    if (b.hasTempSensor) roles.push(boilers.length > 1 ? `Котёл ${idx + 1}` : 'Котёл');
+  });
   if (state.outdoorSensor) roles.push('Уличный');
   if (state.boilerPump) roles.push('Бойлер ГВС');
   roles.forEach(r => {
@@ -756,7 +874,7 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
       return true;
     };
     for (const g of [...order, ...c055]) if (tryIn(g)) return;
-    if (c055.length < MAX_EC01055 && tryIn(new055())) return;
+    if (c055.length < N * MAX_EC01055_PER_UNIT && tryIn(new055())) return;
     miss(n.productId || 'ec01055', 1, 'нет свободного контактного входа');
   };
   for (let i = 1; i <= state.ownThermostats; i++) placeContact(node('device', 'Термостат', { subtitle: 'сухой контакт' }), 1, zoneFirst);
@@ -771,7 +889,13 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   manualByType('CONTACT').forEach(id => placeContact(dev(id, 'добавлено вручную'), product(id)?.consumesPort?.amount || 1, U));
   c055.forEach((e, i) => { e.subtitle = num(i + 1, c055.length); if (!e.children.length) e.reserve = true; });
   count('ec01055', c055.length);
-  bus(U0).contacts.push(...c055);
+  // Распределяем ec01055 по блокам: первые 5 — на блок 1 (котельная), далее по блокам с наименьшей нагрузкой.
+  c055.forEach(e => {
+    const target = bus(U0).contacts.length < 5
+      ? U0
+      : [...U].sort((a, b) => bus(a).contacts.length - bus(b).contacts.length)[0];
+    bus(target).contacts.push(e);
+  });
 
   // ---------------------------------------------------------------- сирены (1-2-3)
   const sSlots = U.flatMap(u => [{ parent: u, key: 'S1', name: 'Клеммы 3 и 2', tab: '3,2' }, { parent: u, key: 'S2', name: 'Клеммы 1 и 2', tab: '1,2' }]);
@@ -867,7 +991,7 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
       splitters.forEach(s => { if (!s.children.length) s.reserve = true; });
       if (splitters.length > MAX_SPLITTERS_PER_LINE) notes.push(`${N > 1 ? `Блок ${ui + 1}: ` : ''}больше ${MAX_SPLITTERS_PER_LINE} разветвителей RS485 на одной линии ДОП.`);
     }
-    attachPsu(splitters, ui === 0 ? c055 : [], count);
+    attachPsu(splitters, bus(u).contacts, count);
   });
   allSplitters.forEach(s => { s.subtitle = num(++splitNo, allSplitters.length); });
 

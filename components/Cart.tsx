@@ -1,9 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { pdf } from '@react-pdf/renderer';
-import { PrintLayout } from './PrintLayout';
-import { WiringLayout } from './WiringLayout';
+import React, { useState, useMemo, useEffect } from 'react';
 import { buildWiring } from '../wiring/model';
-import { layoutWiring } from '../wiring/layout';
+import { isUnsupportedOnStart } from '../logic';
 import { makePdfFile, savePdf, shareFile, downloadFile, pdfName } from './savePdf';
 import { AppState, CartItem, Product } from '../types';
 import { PRODUCTS, OPTIONAL_ITEMS } from '../constants';
@@ -19,13 +16,30 @@ interface CartProps {
 }
 
 export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, onHideItem, customOrderNumber, onUpdateOrderNumber, appState }) => {
-  // Sort products alphabetically for the dropdown
+  const isStart = appState?.baseUnitId === 'ec01105';
+
+  // Sort products alphabetically for the dropdown (hide Start-incompatible products when Start is active)
   const sortedProducts = useMemo(() => {
-    return [...PRODUCTS].sort((a, b) => a.name.localeCompare(b.name));
-  }, []);
+    return PRODUCTS
+      .filter(p => !isStart || !isUnsupportedOnStart(p))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [isStart]);
+
+  const hiddenManualOnStart = useMemo(() => {
+    if (!isStart || !appState?.manualItems?.length) return [];
+    return appState.manualItems
+      .map(m => ({ ...m, product: PRODUCTS.find(p => p.id === m.productId) }))
+      .filter((x): x is { productId: string; quantity: number; product: Product } => Boolean(x.product && isUnsupportedOnStart(x.product)));
+  }, [isStart, appState?.manualItems]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedManualId, setSelectedManualId] = useState(sortedProducts[0].id);
+  const [selectedManualId, setSelectedManualId] = useState(sortedProducts[0]?.id || '');
+
+  useEffect(() => {
+    if (sortedProducts.length && !sortedProducts.some(p => p.id === selectedManualId)) {
+      setSelectedManualId(sortedProducts[0].id);
+    }
+  }, [sortedProducts, selectedManualId]);
   const [manualQty, setManualQty] = useState(1);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [isGeneratingWiring, setIsGeneratingWiring] = useState(false);
@@ -51,7 +65,13 @@ export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, 
   const handleDownloadPDF = async () => {
     try {
       setIsGeneratingPDF(true);
-      
+
+      const [{ pdf }, { ensurePdfFonts }, { PrintLayout }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('./pdfFonts'),
+        import('./PrintLayout'),
+      ]);
+      await ensurePdfFonts();
       const blob = await pdf(<PrintLayout items={items} customOrderNumber={customOrderNumber} />).toBlob();
       await deliver(makePdfFile(blob, pdfName('ectoControl_configurator', customOrderNumber)));
     } catch (error) {
@@ -66,6 +86,13 @@ export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, 
     if (!appState) return;
     try {
       setIsGeneratingWiring(true);
+      const [{ pdf }, { ensurePdfFonts }, { WiringLayout }, { layoutWiring }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('./pdfFonts'),
+        import('./WiringLayout'),
+        import('../wiring/layout'),
+      ]);
+      await ensurePdfFonts();
       const model = buildWiring(appState, items);
       const layout = layoutWiring(model);
       const orderNumber = customOrderNumber && customOrderNumber.trim() !== '' ? customOrderNumber : 'б/н';
@@ -101,6 +128,7 @@ export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, 
     onManualAdd({ productId: selectedManualId, quantity: manualQty });
     setIsModalOpen(false);
     setSearchTerm('');
+    setManualQty(1);
   };
 
   return (
@@ -159,6 +187,18 @@ export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, 
         ))}
       </div>
 
+      {hiddenManualOnStart.length > 0 && (
+        <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 leading-relaxed no-print">
+          <div className="font-semibold mb-1">Скрыты позиции, несовместимые со Start:</div>
+          <div>
+            {hiddenManualOnStart
+              .map(x => `${x.product.name} (${x.productId})${x.quantity > 1 ? ` × ${x.quantity}` : ''}`)
+              .join(', ')}
+            . Они вернутся при переключении обратно на v.4.0.
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 pt-4 border-t border-gray-100">
         <div className="flex justify-between items-end mb-1">
           <span className="text-gray-500 font-medium">Итого:</span>
@@ -201,7 +241,10 @@ export const Cart: React.FC<CartProps> = ({ items, onManualAdd, onRemoveManual, 
             </button>
           </div>
           <button 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => {
+                setManualQty(1);
+                setIsModalOpen(true);
+              }}
               className="flex items-center justify-center px-4 py-3 bg-white border border-ecto-gold text-ecto-gold rounded-xl font-bold hover:bg-ecto-gold/5 transition-all"
             >
               + Добавить

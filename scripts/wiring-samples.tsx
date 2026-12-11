@@ -10,12 +10,29 @@ import { buildWiring } from '../wiring/model';
 import { layoutWiring } from '../wiring/layout';
 import { WiringLayout } from '../components/WiringLayout';
 
-const [outDir = 'wiring-samples', regular, bold] = process.argv.slice(2);
+const [outDir = 'wiring-samples', regularArg, boldArg] = process.argv.slice(2);
+const findFont = (candidates: string[], fallback: string) =>
+  candidates.find(p => fs.existsSync(p)) || fallback;
+
+const regular = regularArg || findFont([
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+  '/System/Library/Fonts/Supplemental/Arial.ttf',
+  '/System/Library/Fonts/Supplemental/Tahoma.ttf',
+], '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+
+const bold = boldArg || findFont([
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+  '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+  '/System/Library/Fonts/Supplemental/Tahoma Bold.ttf',
+], regular);
+
 Font.register({
   family: 'Roboto',
   fonts: [
-    { src: regular || '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', fontWeight: 'normal' },
-    { src: bold || '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', fontWeight: 'bold' },
+    { src: regular, fontWeight: 'normal' },
+    { src: bold, fontWeight: 'bold' },
   ],
 });
 Font.registerHyphenationCallback(w => [w]);

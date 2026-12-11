@@ -51,7 +51,8 @@ export interface CartItem extends Product {
 export interface AppState {
   baseUnitId?: 'ec01v40' | 'ec01105';
   backupBoiler?: boolean;
-  boilers: { brand: string; model: string; id: string }[];
+  boilerCascade?: boolean;
+  boilers: { brand: string; model: string; id: string; hasTempSensor?: boolean; hasPump?: boolean }[];
   outdoorSensor: boolean;
   heatingPumps: number;
   boilerPump: boolean;
