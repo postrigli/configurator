@@ -696,9 +696,6 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   }
 
   const boilerPumps: RelayLoad[] = [];
-  boilers.forEach(({ b }, idx) => {
-    if (b.hasPump) boilerPumps.push(mk(boilers.length > 1 ? `Насос котла ${idx + 1}` : 'Котловой насос'));
-  });
   if (state.boilerPump) boilerPumps.push(mk('Насос бойлера ГВС'));
   if (state.recirculationPump) boilerPumps.push(mk('Насос рециркуляции'));
   const boilerLoads = [...boilerPumps];
@@ -821,9 +818,6 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   };
   const roles: string[] = [];
   if (isBoilerCascade(state, boilers.length)) roles.push('Каскад, гидрострелка');
-  boilers.forEach(({ b }, idx) => {
-    if (b.hasTempSensor) roles.push(boilers.length > 1 ? `Котёл ${idx + 1}` : 'Котёл');
-  });
   if (state.outdoorSensor) roles.push('Уличный');
   if (state.boilerPump) roles.push('Бойлер ГВС');
   roles.forEach(r => {
@@ -844,7 +838,12 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
     bus(zu2).temps.push(dev('ec01002', `Комната ${i}`, { inTab: 'ДОП' })); count('ec01002');
   }
   for (let i = 0; i < manualQty('ec01002'); i++) { bus(zoneUnits[0]).temps.push(dev('ec01002', 'добавлено вручную', { inTab: 'ДОП' })); count('ec01002'); }
-  for (let i = 1; i <= state.floorSensors; i++) { bus(zoneUnits[(i - 1) % zoneUnits.length]).temps.push(dev('ec01004', `Пол ${i}`, { inTab: 'ДОП' })); count('ec01004'); }
+  for (let i = 1; i <= state.floorSensors; i++) {
+    const u = U.find(x => tFree.get(x)!.length);
+    if (u) { linkT(u, dev('ec01003', `В гильзе ${i}`)); count('ec01003'); continue; }
+    bus(zoneUnits[(i - 1) % zoneUnits.length]).temps.push(dev('ec01004', `В гильзе ${i}`, { inTab: 'ДОП' }));
+    count('ec01004');
+  }
   for (let i = 0; i < manualQty('ec01004'); i++) { bus(U0).temps.push(dev('ec01004', 'добавлено вручную', { inTab: 'ДОП' })); count('ec01004'); }
   // термостаты RS485 (+ датчик пола NTC)
   const ntc = Math.min(qty('ec01114'), state.wiredThermostats);

@@ -37,12 +37,6 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
     }
   };
 
-  const handleToggleBoilerOption = (index: number, field: 'hasTempSensor' | 'hasPump', checked: boolean) => {
-    const newBoilers = [...boilers];
-    newBoilers[index] = { ...newBoilers[index], [field]: checked };
-    onUpdate({ boilers: newBoilers });
-  };
-
   const handleUpdateBoiler = (index: number, field: 'brand' | 'model', value: string) => {
     const newBoilers = [...boilers];
     newBoilers[index] = { ...newBoilers[index], [field]: value };
@@ -157,46 +151,6 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
                 }
                 return null;
               })()}
-
-              {!isStart && boiler.model && (
-                <div className="mt-4 pt-3.5 border-t border-gray-200/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gray-100">
-                    <span className="text-xs sm:text-sm font-medium text-ecto-dark flex items-center min-w-0">
-                      <span>Датчик t°C котла</span>
-                      <Helper text="Отдельный проводной датчик температуры теплоносителя для этого котла. Добавит в корзину датчик температуры теплоносителя." />
-                    </span>
-                    <label className="cursor-pointer flex-shrink-0">
-                      <div className={`w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ${boiler.hasTempSensor ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
-                        <div className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform duration-200 ${boiler.hasTempSensor ? 'translate-x-5' : ''}`}></div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="hidden"
-                        checked={Boolean(boiler.hasTempSensor)}
-                        onChange={(e) => handleToggleBoilerOption(index, 'hasTempSensor', e.target.checked)}
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-gray-100">
-                    <span className="text-xs sm:text-sm font-medium text-ecto-dark flex items-center min-w-0">
-                      <span>Котловой насос</span>
-                      <Helper text="Управление внешним циркуляционным насосом этого котла. Займет 1 релейный выход в системе ectoControl." />
-                    </span>
-                    <label className="cursor-pointer flex-shrink-0">
-                      <div className={`w-10 h-5 rounded-full p-0.5 transition-colors duration-200 ${boiler.hasPump ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
-                        <div className={`bg-white w-4 h-4 rounded-full shadow-sm transform transition-transform duration-200 ${boiler.hasPump ? 'translate-x-5' : ''}`}></div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="hidden"
-                        checked={Boolean(boiler.hasPump)}
-                        onChange={(e) => handleToggleBoilerOption(index, 'hasPump', e.target.checked)}
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
 
               {index > 0 && (
                 <button 

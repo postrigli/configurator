@@ -10,6 +10,17 @@ interface ZoningProps {
 }
 
 export const Zoning: React.FC<ZoningProps> = ({ state, onUpdate }) => {
+  const isStart = state.baseUnitId === 'ec01105';
+  const zonesCount = isStart ? 0 : state.zones;
+
+  const handleZonesChange = (v: number) => {
+    if (isStart) return false;
+    const updates: Partial<AppState> = { zones: v };
+    if (state.zonesWithTwoSources > v) updates.zonesWithTwoSources = v;
+    if (v === 0 && state.manifoldServos > 0) updates.manifoldServos = 0;
+    return onUpdate(updates);
+  };
+
   return (
     <div className="bg-white rounded-2xl p-4 md:p-8 shadow-sm border border-gray-100 mb-8">
       <div className="flex items-center gap-2.5 sm:gap-3.5 mb-6">
@@ -20,51 +31,61 @@ export const Zoning: React.FC<ZoningProps> = ({ state, onUpdate }) => {
         />
         <h3 className="text-lg sm:text-xl font-bold uppercase text-ecto-dark leading-tight">Управление зонами</h3>
       </div>
-      <div className="space-y-8">
-        <div className={`flex justify-between items-center py-2 border-b border-gray-50 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>
+
+      <div className="space-y-6">
+        <div className={`flex justify-between items-center py-2 ${isStart ? 'opacity-50' : ''}`}>
           <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
-            Сколько всего зон/помещений нужно управлять по <span className="whitespace-nowrap">отдельности<Helper text="Общее количество помещений с раздельной регулировкой температуры. Несколько контуров в пределах одного помещения открываются вместе. Если в помещении одновременно используются радиаторы и теплый пол, отметьте это в следующем пункте." /></span>
-            {state.baseUnitId === 'ec01105' && (
+            Комнаты (зоны) с отдельной <span className="whitespace-nowrap">температурой<Helper text="Общее количество помещений с раздельной регулировкой температуры. Несколько контуров в пределах одного помещения открываются вместе." /></span>
+            <span className="block text-xs md:text-sm font-normal text-ecto-lightgray mt-0.5">
+              (Оставьте 0, если регулировка температуры по отдельным комнатам не нужна)
+            </span>
+            {isStart && (
               <span className="block text-red-500 text-xs font-semibold mt-1">Не поддерживается со Start v.1.0</span>
             )}
           </label>
           <div className="flex-shrink-0">
-            <Counter 
-              value={state.baseUnitId === 'ec01105' ? 0 : state.zones} 
-              onChange={(v) => state.baseUnitId !== 'ec01105' ? onUpdate({ zones: v }) : false} 
+            <Counter
+              value={zonesCount}
+              onChange={handleZonesChange}
             />
           </div>
         </div>
-        <div className={`flex justify-between items-center py-2 border-b border-gray-50 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>
-          <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
-            Сколько из этих зон имеют одновременно:<br/>и теплый пол и <span className="whitespace-nowrap">радиаторы<Helper text="В этом пункте укажите количество помещений в которых есть два разных источника тепла: радиаторы и теплый пол." /></span>
-            {state.baseUnitId === 'ec01105' && (
-              <span className="block text-red-500 text-xs font-semibold mt-1">Не поддерживается со Start v.1.0</span>
-            )}
-          </label>
-          <div className="flex-shrink-0">
-            <Counter 
-              value={state.baseUnitId === 'ec01105' ? 0 : state.zonesWithTwoSources} 
-              onChange={(v) => state.baseUnitId !== 'ec01105' ? onUpdate({ zonesWithTwoSources: v }) : false} 
-              max={state.zones} 
-            />
+
+        {!isStart && zonesCount > 0 && (
+          <div className="pl-4 border-l-2 border-gray-100 space-y-5">
+            <div className="flex justify-between items-center py-1">
+              <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
+                Сколько из них имеют 2 источника <span className="whitespace-nowrap">тепла<Helper text="Для помещений с двумя независимыми контурами (например, радиаторы и тёплый пол) система выделит 2 отдельных канала управления." /></span>
+                <span className="block text-xs md:text-sm font-normal text-ecto-lightgray mt-0.5">
+                  (например: радиаторы + тёплый пол одновременно)
+                </span>
+              </label>
+              <div className="flex-shrink-0">
+                <Counter
+                  value={state.zonesWithTwoSources}
+                  onChange={(v) => onUpdate({ zonesWithTwoSources: v })}
+                  max={state.zones}
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center py-1">
+              <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
+                Добавить сервоприводы на <span className="whitespace-nowrap">гребёнку<Helper text="Добавляет в комплект стандартные сервоприводы для коллектора: нормально-закрытые, 230 В, резьба M30×1.5." /></span>
+                <span className="block text-xs md:text-sm font-normal text-ecto-lightgray mt-0.5">
+                  (опционально, по числу петель на коллекторе)
+                </span>
+              </label>
+              <div className="flex-shrink-0">
+                <Counter
+                  value={state.manifoldServos}
+                  onChange={(v) => onUpdate({ manifoldServos: v })}
+                  max={64}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-        <div className={`flex justify-between items-center py-2 border-b border-gray-50 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>
-          <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
-            Добавить сервоприводы<br/>для коллектора/<span className="whitespace-nowrap">гребёнки<Helper text="Этот пункт добавляет в список товаров стандартные сервоприводы для коллектора: нормально-закрытые, 230В, резьба M30x1.5." /></span>
-            {state.baseUnitId === 'ec01105' && (
-              <span className="block text-red-500 text-xs font-semibold mt-1">Не поддерживается со Start v.1.0</span>
-            )}
-          </label>
-          <div className="flex-shrink-0">
-            <Counter 
-              value={state.baseUnitId === 'ec01105' ? 0 : state.manifoldServos} 
-              onChange={(v) => state.baseUnitId !== 'ec01105' && onUpdate({ manifoldServos: v })} 
-              max={64} 
-            />
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

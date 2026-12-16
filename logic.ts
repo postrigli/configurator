@@ -128,13 +128,6 @@ export const calculateCart = (state: AppState): CartItem[] => {
         if (type === ConnectionType.KITURAMI) addItem('ec01108', 1);
         if (type === ConnectionType.EMS_PLUS) addItem('ec01125', 1);
       }
-      if (b.hasTempSensor) {
-        usage.TC += 1;
-        addItem('ec01003', 1);
-      }
-      if (b.hasPump) {
-        usage.RELAY += 1;
-      }
     }
   });
 
@@ -181,7 +174,11 @@ export const calculateCart = (state: AppState): CartItem[] => {
   
   usage.CONTACT += state.ownThermostats; // Dry contact thermostats consumes CONTACT ports
 
-  usage.DOP += state.floorSensors; addItem('ec01004', state.floorSensors);
+  if (isStart) {
+    usage.DOP += state.floorSensors; addItem('ec01004', state.floorSensors);
+  } else {
+    usage.TC += state.floorSensors; addItem('ec01003', state.floorSensors);
+  }
   addItem('ec01114', isStart ? 0 : state.ntcFloorSensors);
 
   const gasSensors = state.gasSensors;

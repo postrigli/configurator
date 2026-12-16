@@ -24,7 +24,7 @@ export const BoilerRoom: React.FC<BoilerRoomProps> = ({ state, onUpdate }) => {
       <div className="space-y-8">
         <div className={`flex justify-between items-center py-2 border-b border-gray-50 last:border-0 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>
           <label className="text-sm md:text-base font-medium text-ecto-dark max-w-[70%]">
-            Количество насосов отопления<br/><span className="text-xs md:text-sm font-normal text-ecto-lightgray">(кроме бойлера)</span>
+            Количество циркуляционных насосов<br/><span className="text-xs md:text-sm font-normal text-ecto-lightgray">(включая котловые и насосы контуров, но не включая насос бойлера и рециркуляции)</span>
             {state.baseUnitId === 'ec01105' && (
               <span className="block text-red-500 text-xs font-semibold mt-1">Не поддерживается со Start v.1.0</span>
             )}

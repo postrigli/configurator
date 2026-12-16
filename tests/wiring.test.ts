@@ -47,13 +47,8 @@ const baseState: AppState = {
   customOrderNumber: '',
 };
 
-const boiler = (
-  brand: string,
-  model: string,
-  type: ConnectionType,
-  id = brand + model,
-  extra: { hasTempSensor?: boolean; hasPump?: boolean } = {},
-) => ({ brand, model, id, type, ...extra } as unknown as AppState['boilers'][number]);
+const boiler = (brand: string, model: string, type: ConnectionType, id = brand + model) =>
+  ({ brand, model, id, type } as unknown as AppState['boilers'][number]);
 
 const qtyOf = (items: ReturnType<typeof calculateCart>, id: string) =>
   items.find(i => i.id === id)?.quantity ?? 0;
@@ -487,7 +482,7 @@ test('Start supports up to 32 ec01021 without counting passive RS485 splitters a
   assert.equal(model.unconnected.length, 0);
 });
 
-test('v4.0 boilers: backup vs cascade hydro-separator sensor, per-boiler temp sensor & pump, up to 10 boilers', () => {
+test('v4.0 boilers & sleeve sensors: backup vs cascade, ec01003 -> ec01004 overflow, up to 10 boilers', () => {
   // 2 boilers in "Основной / резерв" (boilerCascade: false) -> NO hydro-separator ec01003
   const twoBackup: AppState = {
     ...baseState,
@@ -515,27 +510,22 @@ test('v4.0 boilers: backup vs cascade hydro-separator sensor, per-boiler temp se
   };
   assert.equal(qtyOf(calculateCart(threeBoilers), 'ec01003'), 1);
 
-  // 4 boilers with temp sensor & external pump:
-  // - temp sensors: 1 cascade + 4 boiler = 5 -> 3× ec01003 (T1-T3) + 2× ec01004 (RS485)
-  // - pumps: 4 relays -> needs 1× ec01025, while control circuits remain 4 (boiler + pump = 1 circuit)
-  const fourWithOptions: AppState = {
-    ...baseState,
-    boilers: Array.from({ length: 4 }, (_, i) =>
-      boiler('Baxi', 'Luna 3', ConnectionType.OPENTHERM, `b${i + 1}`, { hasTempSensor: true, hasPump: true }),
-    ),
+  // "t℃ в гильзе - проводной" (floorSensors) on v4.0:
+  // 1 cascade + 4 sleeve sensors = 5 -> 3× ec01003 (T1-T3) + 2× ec01004 (RS485)
+  const sleeveOverflow: AppState = {
+    ...threeBoilers,
+    floorSensors: 4,
   };
-  const fourItems = calculateCart(fourWithOptions);
-  assert.equal(qtyOf(fourItems, 'ec01003'), 3);
-  assert.equal(qtyOf(fourItems, 'ec01004'), 2);
-  assert.equal(qtyOf(fourItems, 'ec01025'), 1);
-  assert.equal(countControlCircuits(fourWithOptions, 4), 4);
-  assert.equal(buildWiring(fourWithOptions, fourItems).unconnected.length, 0);
+  const sleeveItems = calculateCart(sleeveOverflow);
+  assert.equal(qtyOf(sleeveItems, 'ec01003'), 3);
+  assert.equal(qtyOf(sleeveItems, 'ec01004'), 2);
+  assert.equal(buildWiring(sleeveOverflow, sleeveItems).unconnected.length, 0);
 
   // Up to 10 boilers on v4.0 fit within limits
   const tenBoilers: AppState = {
     ...baseState,
     boilers: Array.from({ length: 10 }, (_, i) =>
-      boiler('Baxi', 'Luna 3', ConnectionType.OPENTHERM, `b${i + 1}`, { hasTempSensor: true, hasPump: true }),
+      boiler('Baxi', 'Luna 3', ConnectionType.OPENTHERM, `b${i + 1}`),
     ),
   };
   const tenItems = calculateCart(tenBoilers);
