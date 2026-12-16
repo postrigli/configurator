@@ -26,7 +26,7 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
              <h4 className="font-bold text-sm md:text-base text-ecto-lightgray uppercase tracking-wider">Датчики</h4>
              <div className="flex justify-between items-center">
                <span className="text-sm md:text-base font-medium pr-2">
-                 {state.baseUnitId === 'ec01105' ? 'Датчик температуры воздуха, проводной' : 't℃ воздуха - проводной'}
+                 {state.baseUnitId === 'ec01105' ? 'Датчик температуры воздуха, проводной' : 'Воздуха проводной'}
                </span>
                <div className="flex-shrink-0">
                  <Counter value={state.wiredSensors} onChange={(v) => onUpdate({ wiredSensors: v })} />
@@ -46,7 +46,7 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                ) : (
                  <>
                    <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start text-left">
-                     <span>t℃ воздуха - беспроводной</span>
+                     <span>Воздуха беспроводной</span>
                    </span>
                    <div className="flex-shrink-0">
                      <Counter
@@ -63,7 +63,7 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                  {state.baseUnitId === 'ec01105' ? (
                    <>Датчик температуры воздуха, <span className="whitespace-nowrap">LoRa<Helper text="Беспроводные датчики с увеличенным радиусом действия. Отлично подойдут для больших домов с ЖБ-перекрытиями или для размещения датчика в соседнем здании. Дальность связи до 300м (до 100м в зданиях)." /></span></>
                  ) : (
-                   <>t℃ воздуха - беспроводной, <span className="whitespace-nowrap">LoRa<Helper text="Беспроводные датчики с увеличенным радиусом действия. Отлично подойдут для больших домов с ЖБ-перекрытиями или для размещения датчика в соседнем здании. Дальность связи до 300м (до 100м в зданиях)." /></span></>
+                   <>Воздуха беспроводной, <span className="whitespace-nowrap">LoRa<Helper text="Беспроводные датчики с увеличенным радиусом действия. Отлично подойдут для больших домов с ЖБ-перекрытиями или для размещения датчика в соседнем здании. Дальность связи до 300м (до 100м в зданиях)." /></span></>
                  )}
                </span>
                <div className="flex-shrink-0">
@@ -74,7 +74,7 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
              {state.baseUnitId !== 'ec01105' && (
                <div className="flex justify-between items-center">
                  <span className="text-sm md:text-base font-medium pr-2 text-left flex items-center">
-                   <span>t℃ в гильзе - проводной</span>
+                   <span>В гильзе проводной</span>
                    <Helper text="Датчики температуры в гильзе для котла, отопительных контуров и для температуры пола." />
                  </span>
                  <div className="flex-shrink-0">
@@ -86,6 +86,19 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
 
            <div className="space-y-4">
              <h4 className="font-bold text-sm md:text-base text-ecto-lightgray uppercase tracking-wider">Термостат</h4>
+             <div className="flex justify-between items-center">
+               <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start text-left">
+                 <span>Беспроводной</span>
+               </span>
+               <div className="flex-shrink-0">
+                 <Counter
+                   value={state.wirelessThermostats}
+                    onChange={(v) => onUpdate({ wirelessThermostats: v })}
+                    max={state.baseUnitId === 'ec01105' ? 64 : undefined}
+                 />
+               </div>
+             </div>
+
              <div className="flex justify-between items-center">
                <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start text-left">
                  <span>Проводной</span>
@@ -103,7 +116,7 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                </div>
              </div>
 
-             {state.baseUnitId !== 'ec01105' && (
+             {state.baseUnitId !== 'ec01105' && state.wiredThermostats > 0 && (
                <div className="flex justify-between items-center pl-3 border-l-2 border-gray-100">
                  <span className="text-xs md:text-sm font-medium text-ecto-dark pr-2 text-left">
                    Датчик температуры пола для проводного термостата
@@ -117,19 +130,6 @@ export const TemperatureSensors: React.FC<TemperatureSensorsProps> = ({ state, o
                  </div>
                </div>
              )}
-
-             <div className="flex justify-between items-center">
-               <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start text-left">
-                 <span>Беспроводной</span>
-               </span>
-               <div className="flex-shrink-0">
-                 <Counter
-                   value={state.wirelessThermostats}
-                    onChange={(v) => onUpdate({ wirelessThermostats: v })}
-                    max={state.baseUnitId === 'ec01105' ? 64 : undefined}
-                 />
-               </div>
-             </div>
            </div>
         </div>
 
