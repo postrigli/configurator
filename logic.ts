@@ -1,11 +1,34 @@
 import { AppState, CartItem, ConnectionType, Product } from './types';
 import { PRODUCTS, OPTIONAL_ITEMS } from './constants';
+import {
+  buildWiring,
+  countControlCircuits,
+  countNeptun,
+  EXTRA_CHANNELS_PER_UNIT,
+  getV40ResourceUsage,
+  isBoilerAdapter,
+  isBoilerCascade,
+  LORA_PER_UNIT,
+  MAX_V40_UNITS,
+  needsStartContactPower,
+  PLANNED_IDS,
+  PORT123_PER_UNIT,
+  RADIO_PER_UNIT,
+  RS485_PER_UNIT,
+  UNIT_CIRCUITS,
+  usesSeparateRelayChannel,
+} from './wiring/model';
 
 const findProduct = (id: string): Product => {
   const p = PRODUCTS.find((p) => p.id === id);
   if (!p) throw new Error(`Product ${id} not found`);
   return p;
 };
+
+const START_UNSUPPORTED_IDS = new Set(['ec01101', 'ec01060', 'ec01025', 'ec01056', 'ec01096']);
+
+export const isUnsupportedOnStart = (product: Product): boolean =>
+  product.consumesPort?.type === 'RADIO' || START_UNSUPPORTED_IDS.has(product.id);
 
 interface PortUsage {
   RELAY: number;
@@ -92,7 +115,6 @@ export const calculateCart = (state: AppState): CartItem[] => {
       // ec01v40 base unit: no DigitalBus port, uses standard connectors/adapters
       if (type === ConnectionType.RELAY || type === ConnectionType.CONTACTOR) {
         usage.RELAY += 1;
-        addItem('ec01011', 1);
       } else if (type) {
         usage.DOP += 1;
         if (type === ConnectionType.OPENTHERM) addItem('ec01057', 1);
@@ -115,8 +137,8 @@ export const calculateCart = (state: AppState): CartItem[] => {
     addItem('ec01011', 1);
   }
 
-  // Logic fix: Any number of additional boilers adds exactly 1 sensor ec01003
-  if (boilerCount > 1) {
+  // Датчик гидрострелки добавляется только при каскадной работе (при 2 котлах — по переключателю, при 3+ — всегда)
+  if (!isStart && isBoilerCascade(state, boilerCount)) {
       usage.TC += 1;
       addItem('ec01003', 1);
   }
@@ -130,8 +152,9 @@ export const calculateCart = (state: AppState): CartItem[] => {
   addItem('ec01003', state.mixingValves);
 
   addItem('ec01099', state.manifoldServos);
+  const zonesWithTwoSources = Math.min(state.zonesWithTwoSources, state.zones);
   usage.RELAY += state.zones;
-  usage.RELAY += state.zonesWithTwoSources;
+  usage.RELAY += zonesWithTwoSources;
   
   // Air temperature sensors
   usage.TC += state.wiredSensors; addItem('ec01001', state.wiredSensors);
@@ -151,10 +174,14 @@ export const calculateCart = (state: AppState): CartItem[] => {
   
   usage.CONTACT += state.ownThermostats; // Dry contact thermostats consumes CONTACT ports
 
-  usage.DOP += state.floorSensors; addItem('ec01004', state.floorSensors);
+  if (isStart) {
+    usage.DOP += state.floorSensors; addItem('ec01004', state.floorSensors);
+  } else {
+    usage.TC += state.floorSensors; addItem('ec01003', state.floorSensors);
+  }
   addItem('ec01114', isStart ? 0 : state.ntcFloorSensors);
 
-  const gasSensors = isStart ? 0 : state.gasSensors;
+  const gasSensors = state.gasSensors;
   usage.CONTACT += gasSensors; addItem('ec01008', gasSensors);
   
   // Rule 2.5: No RADIO ports
@@ -194,8 +221,7 @@ export const calculateCart = (state: AppState): CartItem[] => {
 
   // Neptun actuators: all of them are connected to a single relay.
   // The first actuator consumes 1 RELAY port, the second and third do not consume any.
-  const neptunCount = state.neptun12 + state.neptun34 + state.neptun1;
-  if (neptunCount > 0) {
+  if (countNeptun(state) > 0) {
     usage.RELAY += 1;
   }
   addItem('ec01065', state.neptun12);
@@ -203,32 +229,86 @@ export const calculateCart = (state: AppState): CartItem[] => {
   addItem('ec01067', state.neptun1);
 
   state.manualItems.forEach(item => {
+    const prod = findProduct(item.productId);
+    const port = prod.consumesPort;
     if (isStart) {
-      const prod = findProduct(item.productId);
-      if (prod.consumesPort?.type === 'RADIO') return; // skip RADIO devices
-      if (['ec01101', 'ec01060', 'ec01025'].includes(item.productId)) return; // Rule 2.3
-      if (item.productId === 'ec01056') return; // Rule 2.2: No ec01056 leak sensors
-      if (item.productId === 'ec01096') return; // Rule 2.2: No ec01096 LoRa adapter
+      if (isUnsupportedOnStart(prod)) return;
+
+      if (port?.type === 'CONTACT') {
+        usage.CONTACT += port.amount * item.quantity;
+      } else if (item.productId === 'ec01033' || item.productId === 'ec01107') {
+        available.DOP += 9 * item.quantity;
+        usage.DOP += item.quantity;
+      } else if (item.productId !== 'ec01055' && (port?.type === 'DOP' || isBoilerAdapter(item.productId))) {
+        usage.DOP += (port?.amount ?? 1) * item.quantity;
+      } else if (port?.type === 'RELAY' && usesSeparateRelayChannel(item.productId)) {
+        usage.RELAY += port.amount * item.quantity;
+      } else if (port?.type === 'LORA') {
+        usage.LORA += port.amount * item.quantity;
+        if (item.productId === 'ec01079') available.RELAY += item.quantity;
+      }
+    } else {
+      if (port?.type === 'LORA') usage.LORA += port.amount * item.quantity;
+      if (port?.type === 'RADIO') usage.RADIO += port.amount * item.quantity;
+      if (port?.type === '123') usage.PORT123 += port.amount * item.quantity;
+      if (port?.type === 'CONTACT') usage.CONTACT += port.amount * item.quantity;
     }
-    addItem(item.productId, item.quantity, true);
+    addItem(item.productId, isStart && item.productId === 'ec01055' ? 1 : item.quantity, true);
   });
 
-  // Central unit scaling logic (applies only to ec01v40)
-  const logicSum = Math.max(state.mixingValves, state.heatingPumps) + boilerCount + (state.boilerPump ? 1 : 0) + state.zones + state.zonesWithTwoSources;
-  let finalBaseQty = logicSum >= 39 ? 3 : (logicSum >= 20 ? 2 : 1);
-  if (usage.RADIO > finalBaseQty * 32) finalBaseQty = Math.ceil(usage.RADIO / 32);
-  if (usage.PORT123 > finalBaseQty * 2) finalBaseQty = Math.max(finalBaseQty, Math.ceil(usage.PORT123 / 2));
+  // Central unit scaling logic (applies only to ec01v40, hard cap = MAX_V40_UNITS = 3)
+  const logicSum = countControlCircuits(state, boilerCount);
+  const maxContactPerV40 = 5 + Math.floor(EXTRA_CHANNELS_PER_UNIT / 7) * 8; // 5 встроенных + 9×8 на ec01055 = 77
+  let finalBaseQty = Math.min(
+    MAX_V40_UNITS,
+    Math.max(
+      1,
+      Math.ceil(logicSum / UNIT_CIRCUITS),
+      Math.ceil(usage.RADIO / RADIO_PER_UNIT),
+      Math.ceil(usage.PORT123 / PORT123_PER_UNIT),
+      Math.ceil(usage.LORA / LORA_PER_UNIT),
+      Math.ceil(usage.CONTACT / maxContactPerV40),
+    ),
+  );
 
-  // Force ec01001 to ec01002 if finalBaseQty >= 2
-  if (finalBaseQty >= 2 && !isStart) {
-    const item001 = cart.get('ec01001');
-    if (item001) {
-      const qty = item001.quantity;
-      cart.delete('ec01001');
-      addItem('ec01002', qty);
-      usage.TC -= qty;
-      usage.DOP += qty;
+  // v4.0: расширители, разветвители, питание и замены датчиков считает общий расчёт схемы
+  // (wiring/model.ts → buildV40): так корзина и схема подключения всегда совпадают.
+  if (!isStart) {
+    const buildWithUnits = (unitQty: number) => {
+      const nextCart = new Map(Array.from(cart.entries()).map(([k, v]) => [k, { ...v }]));
+      const baseV40 = nextCart.get(baseUnitId);
+      if (baseV40) baseV40.quantity = unitQty;
+      const plan = buildWiring(state, Array.from(nextCart.values()));
+      PLANNED_IDS.forEach(id => {
+        const n = plan.counts[id] || 0;
+        const cur = nextCart.get(id);
+        if (cur) { if (n > 0) cur.quantity = n; else nextCart.delete(id); }
+        else if (n > 0) {
+          if (!(OPTIONAL_ITEMS.includes(id) && state.hiddenItems?.includes(id))) {
+            nextCart.set(id, { ...findProduct(id), quantity: n, isManual: false });
+          }
+        }
+      });
+      return Array.from(nextCart.values());
+    };
+
+    let result = buildWithUnits(finalBaseQty);
+    // Домасштабируем до 3 блоков, если не хватает шины RS485 (32/блок) или доп. каналов (64/блок).
+    while (finalBaseQty < MAX_V40_UNITS) {
+      const resUsage = getV40ResourceUsage(state, result);
+      const needed = Math.min(
+        MAX_V40_UNITS,
+        Math.max(
+          finalBaseQty,
+          Math.ceil(resUsage.rs485 / RS485_PER_UNIT),
+          Math.ceil(resUsage.extraChannels / EXTRA_CHANNELS_PER_UNIT),
+        ),
+      );
+      if (needed <= finalBaseQty) break;
+      finalBaseQty = needed;
+      result = buildWithUnits(finalBaseQty);
     }
+    return result;
   }
 
   // Resolve adapters and blocks
@@ -255,9 +335,8 @@ export const calculateCart = (state: AppState): CartItem[] => {
   // Rule 2.3: Splitter ec01055 can be <= 1 on ec01105
   if (isStart) {
     if (usage.CONTACT > available.CONTACT) {
-      addItem('ec01055', 1);
+      if (!cart.has('ec01055')) addItem('ec01055', 1);
       available.CONTACT += 8;
-      usage.DOP += 1;
     }
   } else {
     while (usage.CONTACT > available.CONTACT) { addItem('ec01055', 1); available.CONTACT += 8; usage.DOP += 1; }
@@ -283,7 +362,14 @@ export const calculateCart = (state: AppState): CartItem[] => {
       addItem('ec01004', swap); usage.TC -= swap; usage.DOP += swap;
     }
   }
-  while (usage.DOP > available.DOP) { addItem('ec01033', 1); available.DOP += 8; usage.DOP += 1; }
+  if (cart.has('ec01055')) usage.DOP += 1;
+  // Разветвитель RS485: 1 вход + 9 выходов (занимает один выход, даёт девять).
+  while (usage.DOP > available.DOP) {
+    addItem('ec01033', 1);
+    available.DOP += 9;
+    usage.DOP += 1;
+  }
+  if (needsStartContactPower(Array.from(cart.values())) && !cart.has('ec01039')) addItem('ec01039', 1);
 
   const baseItem = cart.get(baseUnitId);
   if (baseItem) baseItem.quantity = isStart ? 1 : finalBaseQty;

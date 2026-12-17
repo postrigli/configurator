@@ -7,14 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "esbuild tests/wiring.test.ts --bundle --platform=node --format=esm --outfile=.test-dist/wiring.test.mjs && esbuild check.ts --bundle --platform=node --format=esm --outfile=.test-dist/check.mjs && node --test .test-dist/wiring.test.mjs && node .test-dist/check.mjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.4.0",
     "pako": "^1.0.11",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3",
-    "vite-plugin-commonjs": "^0.10.4"
+    "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.2.2",
@@ -23,6 +23,7 @@
     "tailwindcss": "^4.2.2",
     "typescript": "~5.8.2",
     "vite": "^6.2.0",
+    "vite-plugin-commonjs": "^0.10.4",
     "vite-plugin-node-polyfills": "^0.26.0"
   }
 }

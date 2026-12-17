@@ -704,22 +704,23 @@ const RAW_BRANDS: BoilerBrand[] = [
   },
 ];
 
-const sortedBrands = [...RAW_BRANDS].sort((a, b) => {
-  const isCyrillicA = /[А-Яа-я]/.test(a.name[0]);
-  const isCyrillicB = /[А-Яа-я]/.test(b.name[0]);
+const compareNames = (a: string, b: string) => {
+  const isCyrillicA = /[А-Яа-яЁё]/.test(a[0] || '');
+  const isCyrillicB = /[А-Яа-яЁё]/.test(b[0] || '');
   if (isCyrillicA && !isCyrillicB) return 1;
   if (!isCyrillicA && isCyrillicB) return -1;
-  return a.name.localeCompare(b.name, 'ru');
-});
+  return a.localeCompare(b, 'ru', { numeric: true, sensitivity: 'base' });
+};
+
+const sortedBrands = RAW_BRANDS
+  .map(brand => ({
+    ...brand,
+    models: [...brand.models].sort((a, b) => compareNames(a.name, b.name)),
+  }))
+  .sort((a, b) => compareNames(a.name, b.name));
 
 const priorityBrandsList = PRIORITY_BRANDS.map(name => sortedBrands.find(b => b.name === name)).filter(Boolean) as import('./types').BoilerBrand[];
-priorityBrandsList.sort((a, b) => {
-  const isCyrillicA = /[А-Яа-я]/.test(a.name[0]);
-  const isCyrillicB = /[А-Яа-я]/.test(b.name[0]);
-  if (isCyrillicA && !isCyrillicB) return 1;
-  if (!isCyrillicA && isCyrillicB) return -1;
-  return a.name.localeCompare(b.name, 'ru');
-});
+priorityBrandsList.sort((a, b) => compareNames(a.name, b.name));
 
 export const BOILER_BRANDS: import('./types').BoilerBrand[] = [
   ...priorityBrandsList,
