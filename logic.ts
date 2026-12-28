@@ -145,7 +145,8 @@ export const calculateCart = (state: AppState): CartItem[] => {
 
   if (state.outdoorSensor) { usage.TC += 1; addItem('ec01003', 1); }
   usage.RELAY += state.heatingPumps;
-  if (state.boilerPump) { usage.RELAY += 1; usage.TC += 1; addItem('ec01003', 1); }
+  const boilerPumpsCount = isStart ? Math.min(1, state.boilerPump) : state.boilerPump;
+  if (boilerPumpsCount > 0) { usage.RELAY += boilerPumpsCount; usage.TC += boilerPumpsCount; addItem('ec01003', boilerPumpsCount); }
   if (state.recirculationPump) usage.RELAY += 1;
   usage.MIXER += state.mixingValves;
   usage.TS += state.mixingValves; 

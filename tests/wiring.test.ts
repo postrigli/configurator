@@ -12,7 +12,7 @@ const baseState: AppState = {
   boilers: [],
   outdoorSensor: false,
   heatingPumps: 0,
-  boilerPump: false,
+  boilerPump: 0,
   recirculationPump: false,
   mixingValves: 0,
   manifoldServos: 0,
@@ -65,7 +65,7 @@ const SAMPLES: Record<string, AppState> = {
   B_v40_relay_zones_mixers: {
     ...baseState,
     boilers: [boiler('Protherm', 'Скат', ConnectionType.RELAY)],
-    boilerPump: true,
+    boilerPump: 1,
     outdoorSensor: true,
     zones: 6,
     zonesWithTwoSources: 2,
@@ -87,7 +87,7 @@ const SAMPLES: Record<string, AppState> = {
     baseUnitId: 'ec01105',
     boilers: [boiler('Baxi', 'Luna 3', ConnectionType.OPENTHERM)],
     backupBoiler: true,
-    boilerPump: true,
+    boilerPump: 1,
     neptun12: 2,
     wiredLeakSensors: 3,
     wiredSensors: 1,
@@ -96,7 +96,7 @@ const SAMPLES: Record<string, AppState> = {
     ...baseState,
     boilers: [boiler('Buderus', 'GB172', ConnectionType.EMS_PLUS)],
     heatingPumps: 6,
-    boilerPump: true,
+    boilerPump: 1,
     recirculationPump: true,
     zones: 12,
     zonesWithTwoSources: 3,
@@ -137,7 +137,7 @@ const SAMPLES: Record<string, AppState> = {
       boiler('Protherm', 'Скат', ConnectionType.EBUS, 'p3'),
     ],
     heatingPumps: 2,
-    boilerPump: true,
+    boilerPump: 1,
     mixingValves: 2,
     zones: 4,
     zonesWithTwoSources: 2,
@@ -158,7 +158,7 @@ const SAMPLES: Record<string, AppState> = {
       boiler('Baxi', 'Luna 3', ConnectionType.OPENTHERM, 'q3'),
     ],
     heatingPumps: 4,
-    boilerPump: true,
+    boilerPump: 1,
     recirculationPump: true,
     zones: 2,
     mixingValves: 2,
@@ -173,7 +173,7 @@ const SAMPLES: Record<string, AppState> = {
       boiler('Baxi', 'Ampera Plus', ConnectionType.OPENTHERM, 'k3'),
     ],
     heatingPumps: 4,
-    boilerPump: true,
+    boilerPump: 1,
     mixingValves: 4,
     zones: 12,
     wiredThermostats: 4,
@@ -188,7 +188,7 @@ const SAMPLES: Record<string, AppState> = {
     ...baseState,
     boilers: [boiler('Protherm', 'Скат', ConnectionType.RELAY)],
     heatingPumps: 2,
-    boilerPump: true,
+    boilerPump: 1,
     zones: 20,
     zonesWithTwoSources: 18,
     mixingValves: 2,
@@ -241,7 +241,7 @@ test('calculateCart: Start with excess relays uses wireless LoRa relay ec01079',
     ...baseState,
     baseUnitId: 'ec01105',
     boilers: [boiler('Protherm', 'Скат', ConnectionType.RELAY)],
-    boilerPump: true,
+    boilerPump: 1,
   });
   assert.equal(qtyOf(items, 'ec01105'), 1);
   assert.equal(qtyOf(items, 'ec01079'), 1);
@@ -370,7 +370,7 @@ test('calculateCart & buildWiring: Start accounts for manual DOP, RELAY, and ec0
     ...baseState,
     baseUnitId: 'ec01105',
     boilers: [boiler('Protherm', 'Скат', ConnectionType.RELAY)],
-    boilerPump: true, // provides a pump line for inline ec01061 and uses 2nd relay
+    boilerPump: 1, // provides a pump line for inline ec01061 and uses 2nd relay
     floorSensors: 1, // occupies DOP port (ec01004)
     manualItems: [
       { productId: 'ec01030', quantity: 1 }, // RS485 humidity sensor -> needs ec01033 splitter
@@ -390,7 +390,7 @@ test('calculateCart & buildWiring: Start accounts for manual DOP, RELAY, and ec0
     ...baseState,
     baseUnitId: 'ec01105',
     boilers: [boiler('Protherm', 'Скат', ConnectionType.RELAY)],
-    boilerPump: true,
+    boilerPump: 1,
     manualItems: [{ productId: 'ec01079', quantity: 1 }],
   };
   assert.equal(qtyOf(calculateCart(withManualLoraRelay), 'ec01079'), 1);
@@ -542,7 +542,7 @@ test('v4.0 relays: ABC/DEF/GHI labels, Neptun-first on ec01025, boilers-first ov
       boiler('Navien', 'Deluxe', ConnectionType.RELAY, 'b2'),
     ],
     heatingPumps: 8,
-    boilerPump: true,
+    boilerPump: 1,
     neptun12: 1,
   };
   const items = calculateCart(overflowState);
@@ -569,7 +569,7 @@ test('v4.0 relays: ABC/DEF/GHI labels, Neptun-first on ec01025, boilers-first ov
   assert.ok(exp025.children[0].to.title.includes('Neptun'), 'Neptun should occupy ec01025 Relay 1 first');
 
   // When Neptun is on onboard relay (no ec01025), it also receives ec01011
-  const smallNeptun: AppState = { ...baseState, neptun12: 1, boilerPump: true };
+  const smallNeptun: AppState = { ...baseState, neptun12: 1, boilerPump: 1 };
   const smallItems = calculateCart(smallNeptun);
   assert.equal(qtyOf(smallItems, 'ec01025'), 0);
   assert.equal(qtyOf(smallItems, 'ec01011'), 2);
@@ -585,4 +585,40 @@ test('BOILER_BRANDS: models within each brand are sorted alphabetically (Latin b
   const firstCyrillicIdx = zota.models.findIndex(m => /[А-Яа-яЁё]/.test(m.name[0]));
   const lastLatinIdx = zota.models.map(m => !/[А-Яа-яЁё]/.test(m.name[0])).lastIndexOf(true);
   assert.ok(firstCyrillicIdx > lastLatinIdx, 'Cyrillic models should come after Latin models');
+});
+
+test('v4.0 multiple boiler pumps (up to 10): ec01003 fills T ports first, overflow uses ec01004, each takes 1 relay', () => {
+  // 3 boilers: fit on 3 built-in T ports (ec01003) and 3 built-in relays (ec01011)
+  const threeBoilers: AppState = { ...baseState, boilerPump: 3 };
+  const items3 = calculateCart(threeBoilers);
+  assert.equal(qtyOf(items3, 'ec01003'), 3);
+  assert.equal(qtyOf(items3, 'ec01004'), 0);
+  assert.equal(qtyOf(items3, 'ec01025'), 0);
+  assert.equal(qtyOf(items3, 'ec01011'), 3);
+
+  // 5 boilers + outdoor sensor: outdoor + 2 boilers take T1..T3 (ec01003), 3 boilers overflow to RS485 (ec01004), 5 relays -> ec01025
+  const fiveBoilers: AppState = { ...baseState, boilerPump: 5, outdoorSensor: true };
+  const items5 = calculateCart(fiveBoilers);
+  assert.equal(qtyOf(items5, 'ec01003'), 3);
+  assert.equal(qtyOf(items5, 'ec01004'), 3);
+  assert.equal(qtyOf(items5, 'ec01025'), 1);
+  assert.equal(qtyOf(items5, 'ec01011'), 0);
+  assert.equal(countControlCircuits(fiveBoilers, 0), 5);
+
+  // 10 boilers: 3 ec01003 + 7 ec01004, 1 ec01025 (all 10 relays), valid wiring layout with all pumps & sensors connected
+  const tenBoilers: AppState = { ...baseState, boilerPump: 10 };
+  const items10 = calculateCart(tenBoilers);
+  assert.equal(qtyOf(items10, 'ec01003'), 3);
+  assert.equal(qtyOf(items10, 'ec01004'), 7);
+  assert.equal(qtyOf(items10, 'ec01025'), 1);
+  assert.equal(qtyOf(items10, 'ec01033'), 1);
+  assert.equal(countControlCircuits(tenBoilers, 0), 10);
+
+  const model10 = buildWiring(tenBoilers, items10);
+  assert.equal(model10.unconnected.length, 0);
+  const layout10 = layoutWiring(model10);
+  const pumpRows = layout10.rows.filter(r => r.to.includes('Насос бойлера ГВС'));
+  const sensorRows = layout10.rows.filter(r => r.to.includes('Бойлер ГВС'));
+  assert.equal(pumpRows.length, 10);
+  assert.equal(sensorRows.length, 10);
 });

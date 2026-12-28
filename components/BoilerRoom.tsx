@@ -38,16 +38,17 @@ export const BoilerRoom: React.FC<BoilerRoomProps> = ({ state, onUpdate }) => {
         </div>
 
         <div className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
-          <label className="text-sm md:text-base font-medium text-ecto-dark flex items-center">
+          <label className="text-sm md:text-base font-medium text-ecto-dark flex items-center max-w-[70%]">
             Насос загрузки бойлера
-            <Helper text="Если в системе предусмотрен отдельный насос для бойлера (ГВС), этот пункт добавит его управление и датчик температуры для бойлера." />
+            <Helper text="Если в системе предусмотрены отдельные насосы для бойлеров (ГВС), каждый бойлер добавит канал управления реле и датчик температуры в гильзе (до 10 шт.)." />
           </label>
-          <label className="cursor-pointer flex-shrink-0">
-            <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out ${state.boilerPump ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
-               <div className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ease-in-out ${state.boilerPump ? 'translate-x-6' : ''}`}></div>
-            </div>
-            <input type="checkbox" className="hidden" checked={state.boilerPump} onChange={(e) => onUpdate({ boilerPump: e.target.checked })} />
-          </label>
+          <div className="flex-shrink-0">
+            <Counter
+              value={state.boilerPump}
+              onChange={(v) => onUpdate({ boilerPump: v })}
+              max={10}
+            />
+          </div>
         </div>
 
         <div className={`flex justify-between items-center py-2 border-b border-gray-50 last:border-0 ${state.baseUnitId === 'ec01105' ? 'opacity-50' : ''}`}>

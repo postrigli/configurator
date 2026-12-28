@@ -17,7 +17,7 @@ const getInitialState = (): AppState => ({
   boilers: [{ brand: '', model: '', id: 'init-1' }],
   outdoorSensor: false,
   heatingPumps: 0,
-  boilerPump: false,
+  boilerPump: 0,
   recirculationPump: false,
   mixingValves: 0,
   manifoldServos: 0,
@@ -74,7 +74,7 @@ const START_UNSUPPORTED_DEFAULTS: Partial<AppState> = {
   ntcFloorSensors: 0
 };
 
-type V40Buffer = { saved: Partial<AppState>; boilers: AppState['boilers'] };
+type V40Buffer = { saved: Partial<AppState>; boilers: AppState['boilers']; boilerPump: number };
 
 const App: React.FC = () => {
   const [state, setState] = useState<AppState>(getInitialState());
@@ -191,12 +191,14 @@ const App: React.FC = () => {
       const switched = handleUpdate({
         ...START_UNSUPPORTED_DEFAULTS,
         baseUnitId: 'ec01105',
-        boilers: state.boilers.slice(0, 1)
+        boilers: state.boilers.slice(0, 1),
+        boilerPump: Math.min(1, state.boilerPump)
       });
       if (switched) {
         v40BufferRef.current = {
           saved: Object.fromEntries(keys.map(k => [k, state[k]])) as Partial<AppState>,
-          boilers: state.boilers
+          boilers: state.boilers,
+          boilerPump: state.boilerPump
         };
       }
     } else {
@@ -209,6 +211,9 @@ const App: React.FC = () => {
           if (state[key] === START_UNSUPPORTED_DEFAULTS[key]) {
             (restored as Record<string, unknown>)[key] = value;
           }
+        }
+        if (state.boilerPump === Math.min(1, buffer.boilerPump)) {
+          restored.boilerPump = buffer.boilerPump;
         }
         // Котлы, изменённые на Start, остаются; лишние котлы v4.0 возвращаются
         restored.boilers = [...state.boilers, ...buffer.boilers.slice(state.boilers.length)];
@@ -330,7 +335,7 @@ const App: React.FC = () => {
                  baseUnitId={state.baseUnitId || 'ec01v40'}
                  backupBoiler={state.backupBoiler || false}
                  boilerCascade={state.boilerCascade || false}
-                 boilerPump={state.boilerPump || false}
+                 boilerPump={state.boilerPump || 0}
                  boilers={state.boilers}
                  outdoorSensor={state.outdoorSensor}
                  onUpdate={handleUpdate}

@@ -55,7 +55,7 @@ export interface AppState {
   boilers: { brand: string; model: string; id: string }[];
   outdoorSensor: boolean;
   heatingPumps: number;
-  boilerPump: boolean;
+  boilerPump: number;
   recirculationPump: boolean;
   mixingValves: number; // Servo on 3-way valves
   

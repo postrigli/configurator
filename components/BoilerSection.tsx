@@ -10,7 +10,7 @@ interface BoilerSectionProps {
   baseUnitId?: 'ec01v40' | 'ec01105';
   backupBoiler?: boolean;
   boilerCascade?: boolean;
-  boilerPump?: boolean;
+  boilerPump?: number;
   boilers: AppState['boilers'];
   outdoorSensor: boolean;
   onUpdate: (updates: Partial<AppState>) => boolean | void;
@@ -20,7 +20,7 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
   baseUnitId, 
   backupBoiler = false, 
   boilerCascade = false,
-  boilerPump = false, 
+  boilerPump = 0, 
   boilers, 
   outdoorSensor, 
   onUpdate 
@@ -239,10 +239,10 @@ export const BoilerSection: React.FC<BoilerSectionProps> = ({
                 <Helper text="Если в системе предусмотрен отдельный насос для бойлера (ГВС), этот пункт добавит его управление и датчик температуры для бойлера." />
               </label>
               <label className="cursor-pointer flex-shrink-0">
-                <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out ${boilerPump ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
-                   <div className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ease-in-out ${boilerPump ? 'translate-x-6' : ''}`}></div>
+                <div className={`w-12 h-6 rounded-full p-1 transition-colors duration-300 ease-in-out ${boilerPump > 0 ? 'bg-ecto-gold' : 'bg-gray-200'}`}>
+                   <div className={`bg-white w-4 h-4 rounded-full shadow-md transform duration-300 ease-in-out ${boilerPump > 0 ? 'translate-x-6' : ''}`}></div>
                 </div>
-                <input type="checkbox" className="hidden" checked={boilerPump} onChange={(e) => onUpdate({ boilerPump: e.target.checked })} />
+                <input type="checkbox" className="hidden" checked={boilerPump > 0} onChange={(e) => onUpdate({ boilerPump: e.target.checked ? 1 : 0 })} />
               </label>
             </div>
           </>

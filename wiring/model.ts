@@ -233,7 +233,10 @@ const buildStart = (state: AppState, items: CartItem[]): WiringModel => {
   const loads: RelayLoad[] = [];
   const pushLoad = (title: string, subtitle?: string, kind: LineKind = 'power230', cable = CABLE.power230, productId?: string) =>
     loads.push({ n: node('load', title, { subtitle, productId }), kind, cable });
-  if (state.boilerPump) pushLoad('Насос бойлера ГВС');
+  const boilerPumpsCount = isStart ? Math.min(1, state.boilerPump) : state.boilerPump;
+  for (let i = 1; i <= boilerPumpsCount; i++) {
+    pushLoad(boilerPumpsCount > 1 ? `Насос бойлера ГВС ${i}` : 'Насос бойлера ГВС');
+  }
   for (let i = 1; i <= (isStart ? 0 : state.heatingPumps); i++) pushLoad(`Насос отопления ${i}`);
   if (state.recirculationPump && !isStart) pushLoad('Насос рециркуляции');
   for (let i = 1; i <= (isStart ? 0 : state.zones); i++) pushLoad(`Зона ${i}`, qty('ec01099') ? 'сервоприводы ec01099' : 'сервоприводы коллектора', 'power230', CABLE.zone230);
@@ -286,7 +289,9 @@ const buildStart = (state: AppState, items: CartItem[]): WiringModel => {
   const tRoles: string[] = [];
   if (boilers.length > 1) tRoles.push('Каскад, гидрострелка');
   if (state.outdoorSensor) tRoles.push('Уличный');
-  if (state.boilerPump) tRoles.push('Бойлер ГВС');
+  for (let i = 1; i <= boilerPumpsCount; i++) {
+    tRoles.push(boilerPumpsCount > 1 ? `Бойлер ГВС ${i}` : 'Бойлер ГВС');
+  }
   const n003 = Math.max(0, qty('ec01003') - (isStart ? 0 : state.mixingValves));
   const n001 = qty('ec01001');
   const n002 = qty('ec01002');
@@ -519,7 +524,7 @@ export const EXTRA_CHANNELS_BY_ID: Record<string, number> = {
 const PASSIVE_DOP_IDS = new Set(['ec01033', 'ec01107']);
 
 export const countBoilerRoomBaseCircuits = (state: AppState, boilerCount: number) =>
-  boilerCount + (state.boilerPump ? 1 : 0) + (state.recirculationPump ? 1 : 0) + (countNeptun(state) > 0 ? 1 : 0);
+  boilerCount + state.boilerPump + (state.recirculationPump ? 1 : 0) + (countNeptun(state) > 0 ? 1 : 0);
 
 export const isBoilerCascade = (state: AppState, boilerCount: number) =>
   boilerCount >= 3 || (boilerCount === 2 && Boolean(state.boilerCascade));
@@ -696,7 +701,9 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   }
 
   const boilerPumps: RelayLoad[] = [];
-  if (state.boilerPump) boilerPumps.push(mk('Насос бойлера ГВС'));
+  for (let i = 1; i <= state.boilerPump; i++) {
+    boilerPumps.push(mk(state.boilerPump > 1 ? `Насос бойлера ГВС ${i}` : 'Насос бойлера ГВС'));
+  }
   if (state.recirculationPump) boilerPumps.push(mk('Насос рециркуляции'));
   const boilerLoads = [...boilerPumps];
   const neptun = neptunLoad(state);
@@ -819,7 +826,9 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
   const roles: string[] = [];
   if (isBoilerCascade(state, boilers.length)) roles.push('Каскад, гидрострелка');
   if (state.outdoorSensor) roles.push('Уличный');
-  if (state.boilerPump) roles.push('Бойлер ГВС');
+  for (let i = 1; i <= state.boilerPump; i++) {
+    roles.push(state.boilerPump > 1 ? `Бойлер ГВС ${i}` : 'Бойлер ГВС');
+  }
   roles.forEach(r => {
     if (tFree.get(U0)!.length) { linkT(U0, dev('ec01003', r)); count('ec01003'); }
     else { bus(U0).temps.push(dev('ec01004', r, { inTab: 'ДОП' })); count('ec01004'); }
