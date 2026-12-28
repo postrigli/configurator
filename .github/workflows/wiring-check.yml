@@ -1,11 +1,11 @@
 # Проверка ветки со схемой подключения. Сама на Pages ничего не публикует:
 # после её успешного завершения workflow «Deploy to GitHub Pages» в main
-# собирает эту ветку в подпапку /configurator/wiring-codex/.
+# собирает эту ветку в подпапку /configurator/wiring-codex/ или /configurator/wiring-simple/.
 name: Wiring branch check
 
 on:
   push:
-    branches: [wiring_codex]
+    branches: [wiring_codex, wiring_simple]
   workflow_dispatch:
 
 permissions:
@@ -24,3 +24,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Check configurator-v2
+        if: hashFiles('configurator-v2/package.json') != ''
+        working-directory: configurator-v2
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
