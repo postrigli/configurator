@@ -76,6 +76,25 @@ jobs:
           test -s dist-preview/index.html
           mv dist-preview "$GITHUB_WORKSPACE/dist/wiring-codex"
 
+      - name: Check out wiring_simple preview
+        id: simple_preview
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: wiring_simple
+          path: wiring-simple-src
+          persist-credentials: false
+
+      - name: Build wiring_simple preview
+        if: steps.simple_preview.outcome == 'success'
+        continue-on-error: true
+        working-directory: wiring-simple-src/configurator-v2
+        run: |
+          npm ci
+          npx vite build --base=/configurator/wiring-simple/ --outDir dist-preview
+          test -s dist-preview/index.html
+          mv dist-preview "$GITHUB_WORKSPACE/dist/wiring-simple"
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
