@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { PRODUCTS } from '../../constants';
+import { Counter } from '../ui/Counter';
 
 interface ManualAddModalProps {
   isOpen: boolean;
@@ -83,16 +84,10 @@ export const ManualAddModal: React.FC<ManualAddModalProps> = ({ isOpen, onClose,
           </div>
         </div>
 
-        <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
-          Количество
-        </label>
-        <input
-          type="number"
-          min="1"
-          className="w-full border border-gray-200 rounded-xl p-3 mb-6 bg-gray-50 text-ecto-dark focus:outline-none focus:border-ecto-gold"
-          value={qty}
-          onChange={e => setQty(parseInt(e.target.value, 10) || 1)}
-        />
+        <div className="flex items-center justify-between gap-4 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-6">
+          <span className="text-sm font-semibold text-ecto-dark">Количество</span>
+          <Counter value={qty} min={1} onChange={setQty} label="Количество" />
+        </div>
 
         <div className="flex justify-end gap-3">
           <button

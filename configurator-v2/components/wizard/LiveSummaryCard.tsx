@@ -25,7 +25,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
   onGoToResult,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const { items, selectedUnitId, v40Reasons, canFitOnStart, appState } = {
+  const { items, selectedUnitId, appState } = {
     items: resolution.cartItems,
     ...resolution,
   };
@@ -121,31 +121,8 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
           <span className="text-xs text-gray-400 font-medium">{totalUnitsCount} ед.</span>
         </div>
 
-        {/* Плашка автоматически подобранного блока */}
-        <div
-          className={`rounded-xl p-3 mb-4 border transition-all ${
-            isStart
-              ? 'bg-emerald-50/60 border-emerald-200/80'
-              : 'bg-amber-50/60 border-amber-200/80'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <img
-              src={isStart ? '/download/images_resized/ec01105.jpg' : '/download/images_resized/ec01v40.jpg'}
-              alt={unitLabel}
-              className="w-11 h-11 object-contain rounded-lg bg-white p-1 border border-white shadow-xs flex-shrink-0"
-            />
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                {forceV40 && canFitOnStart ? 'Выбран с запасом' : 'Автоподбор системы'}
-              </div>
-              <div className="text-sm font-bold text-ecto-dark truncate">{unitLabel}</div>
-            </div>
-          </div>
-        </div>
-
         {/* Список оборудования */}
-        {renderItemsList('max-h-[38vh]')}
+        {renderItemsList('max-h-[46vh]')}
 
         {/* Итого */}
         <div className="mt-4 pt-3.5 border-t border-gray-100">
