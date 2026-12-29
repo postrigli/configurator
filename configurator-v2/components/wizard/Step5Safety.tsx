@@ -8,9 +8,10 @@ import leakIcon from '../../assets/icons/leak.png';
 interface Step5SafetyProps {
   answers: WizardAnswers;
   onUpdate: (patch: Partial<WizardAnswers>) => boolean | void;
+  embedded?: boolean;
 }
 
-export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) => {
+export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate, embedded = false }) => {
   const hasLeak =
     answers.wiredLeakSensors > 0 ||
     answers.wirelessLeakSensors > 0 ||
@@ -33,19 +34,21 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start gap-3.5">
-        <img src={safetyIcon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 object-contain flex-shrink-0" />
-        <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 5 из 6</div>
-          <h2 className="text-xl sm:text-2xl font-bold text-ecto-dark leading-tight">
-            Безопасность котельной и защита от протечек
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Мгновенные push/SMS-уведомления об авариях и автоматическое перекрытие воды.
-          </p>
+    <div className="space-y-5">
+      {!embedded && (
+        <div className="flex items-start gap-3.5">
+          <img src={safetyIcon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 object-contain flex-shrink-0" />
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Дополнительно</div>
+            <h2 className="text-xl sm:text-2xl font-bold text-ecto-dark leading-tight">
+              Безопасность котельной и защита от протечек
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Мгновенные push/SMS-уведомления об авариях и автоматическое перекрытие воды.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Блок 1: Контроль котельной (4 датчика) */}
       <div className="rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-5 space-y-4">
@@ -66,7 +69,7 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
                 Датчик утечки газа (метан / пропан)
                 <Helper text="Проводной датчик утечки бытового газа для котельной или кухни." />
               </div>
-              <div className="text-[11px] text-gray-500">Проводной</div>
+              <div className="text-xs text-gray-500">Проводной</div>
             </div>
             <Counter
               value={answers.gasSensors}
@@ -82,7 +85,7 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
                 Датчик угарного газа (CO)
                 <Helper text="Беспроводной датчик опасной концентрации угарного газа (для газовых/твердотопливных котлов и каминов). Работает с блоком ectoControl v.4.0." />
               </div>
-              <div className="text-[11px] text-gray-500">Беспроводной</div>
+              <div className="text-xs text-gray-500">Беспроводной</div>
             </div>
             <Counter
               value={answers.coSensors}
@@ -98,7 +101,7 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
                 Контактный манометр давления
                 <Helper text="Контролирует падение или превышение давления теплоносителя в системе отопления (оповестит об утечке в контуре до остановки котла)." />
               </div>
-              <div className="text-[11px] text-gray-500">Контроль мин./макс. давления в трубах</div>
+              <div className="text-xs text-gray-500">Контроль мин./макс. давления в трубах</div>
             </div>
             <Counter
               value={answers.pressureSensors}
@@ -192,7 +195,7 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
               <div className="flex items-center justify-between bg-white rounded-xl px-3.5 py-2.5 border border-gray-100">
                 <div>
                   <div className="text-sm font-medium text-ecto-dark">Беспроводные</div>
-                  <div className="text-[11px] text-gray-400">Радиоканал 868 МГц</div>
+                  <div className="text-xs text-gray-400">Радиоканал 868 МГц</div>
                 </div>
                 <Counter
                   value={answers.wirelessLeakSensors}
@@ -206,7 +209,7 @@ export const Step5Safety: React.FC<Step5SafetyProps> = ({ answers, onUpdate }) =
                     Беспроводные LoRa
                     <Helper text="Беспроводные датчики протечки с увеличенным радиусом действия. Подходят для больших домов, подвалов с ЖБ-перекрытиями или удалённых построек." />
                   </div>
-                  <div className="text-[11px] text-gray-400">Увеличенная дальность</div>
+                  <div className="text-xs text-gray-400">Увеличенная дальность</div>
                 </div>
                 <Counter
                   value={answers.wirelessLeakSensorsLora}

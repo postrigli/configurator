@@ -203,7 +203,11 @@ const buildStart = (state: AppState, items: CartItem[]): WiringModel => {
   const boilers = (isStart ? state.boilers.slice(0, 1) : state.boilers)
     .map(b => ({ b, type: (b as any).type as ConnectionType | undefined }))
     .filter(x => x.b.brand && x.type);
-  const boilerName = (b: { brand: string; model: string }) => `Котёл ${b.brand}${b.model ? ' ' + b.model : ''}`;
+  const boilerName = (b: { brand: string; model: string }) => {
+    const modelPart = b.model && b.model !== b.brand ? ` ${b.model}` : '';
+    const full = `${b.brand}${modelPart}`;
+    return /^кот[её]л\b/i.test(full) ? full : `Котёл ${full}`;
+  };
 
   const relayBoilers: WNode[] = []; // сухой контакт: всегда на реле блока
   const busBoilers: { adapter: string; boiler: WNode; bus: string }[] = [];
@@ -220,7 +224,7 @@ const buildStart = (state: AppState, items: CartItem[]): WiringModel => {
       busBoilers.push({ adapter: BOILER_ADAPTER[type!]!, boiler: bn, bus: BUS_NAME[type!] || '' });
     }
   });
-  if (isStart && state.backupBoiler) relayBoilers.push(node('load', 'Резервный котёл', { subtitle: 'сухой контакт' }));
+  if (isStart && state.backupBoiler) relayBoilers.push(node('load', 'Резервный котёл', { subtitle: 'сух. контакт' }));
 
   // ---------------------------------------------------------------- реле
   type RelaySlot = { parent: WNode; portName: string; key: string; tab: string };
@@ -333,7 +337,7 @@ const buildStart = (state: AppState, items: CartItem[]): WiringModel => {
   addC('ec01015', state.wiredSmokeSensors);
   addC('ec01006', state.wiredLeakSensors);
   addC('ec01013', state.wiredMotionSensors);
-  for (let i = 1; i <= state.ownThermostats; i++) contactDevs.push({ n: node('device', 'Термостат', { subtitle: 'сухой контакт' }), ports: 1 });
+  for (let i = 1; i <= state.ownThermostats; i++) contactDevs.push({ n: node('device', 'Термостат', { subtitle: 'сух. контакт' }), ports: 1 });
   manualByType('CONTACT').forEach(id => contactDevs.push({ n: dev(id, 'добавлено вручную'), ports: product(id)?.consumesPort?.amount || 1 }));
   contactDevs.forEach(c => {
     let idx = 0;
@@ -664,7 +668,11 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
 
   // ---------------------------------------------------------------- котлы
   const boilers = state.boilers.map(b => ({ b, type: (b as any).type as ConnectionType | undefined })).filter(x => x.b.brand && x.type);
-  const boilerName = (b: { brand: string; model: string }) => `Котёл ${b.brand}${b.model ? ' ' + b.model : ''}`;
+  const boilerName = (b: { brand: string; model: string }) => {
+    const modelPart = b.model && b.model !== b.brand ? ` ${b.model}` : '';
+    const full = `${b.brand}${modelPart}`;
+    return /^кот[её]л\b/i.test(full) ? full : `Котёл ${full}`;
+  };
   const dryBoilers: WNode[] = [];
   boilers.forEach(({ b, type }, idx) => {
     const bn = node('load', boilerName(b), { subtitle: boilers.length > 1 ? `котёл ${idx + 1}` : undefined });
@@ -885,7 +893,7 @@ const buildV40 = (state: AppState, items: CartItem[]): PlannedWiring => {
     if (c055.length < N * MAX_EC01055_PER_UNIT && tryIn(new055())) return;
     miss(n.productId || 'ec01055', 1, 'нет свободного контактного входа');
   };
-  for (let i = 1; i <= state.ownThermostats; i++) placeContact(node('device', 'Термостат', { subtitle: 'сухой контакт' }), 1, zoneFirst);
+  for (let i = 1; i <= state.ownThermostats; i++) placeContact(node('device', 'Термостат', { subtitle: 'сух. контакт' }), 1, zoneFirst);
   const safety: { id: string; n: number; label?: (i: number) => string; ports?: number }[] = [
     { id: 'ec01008', n: state.gasSensors },
     { id: 'ec01010', n: state.pressureSensors, label: i => state.pressureSensors > 1 ? `№${i}, мин./макс.` : 'мин./макс.', ports: 2 },

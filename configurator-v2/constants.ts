@@ -2,7 +2,7 @@ import { BoilerBrand, ConnectionType, Product } from './types';
 
 // Helper to categorize boiler list
 const PRIORITY_BRANDS = [
-  'Baxi', 'Bosch', 'Buderus', 'Ferroli', 'Navien', 'Protherm', 'Vaillant', 'Viessmann', 'Zota', 'Эван'
+  'Ariston', 'Baxi', 'Buderus', 'Ferroli', 'Haier', 'Navien', 'Protherm', 'Vaillant', 'Viessmann', 'Zota'
 ];
 
 const RAW_BRANDS: BoilerBrand[] = [
@@ -715,7 +715,14 @@ const compareNames = (a: string, b: string) => {
 const sortedBrands = RAW_BRANDS
   .map(brand => ({
     ...brand,
-    models: [...brand.models].sort((a, b) => compareNames(a.name, b.name)),
+    models: [...brand.models].sort((a, b) => {
+      if (brand.name === 'Viessmann') {
+        const aIsKospel = /kospel/i.test(a.name);
+        const bIsKospel = /kospel/i.test(b.name);
+        if (aIsKospel !== bIsKospel) return aIsKospel ? 1 : -1;
+      }
+      return compareNames(a.name, b.name);
+    }),
   }))
   .sort((a, b) => compareNames(a.name, b.name));
 

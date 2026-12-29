@@ -15,7 +15,7 @@ export const Step2BoilerRoom: React.FC<Step2BoilerRoomProps> = ({ answers, onUpd
       <div className="flex items-start gap-3.5">
         <img src={boilerRoomIcon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 object-contain flex-shrink-0" />
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 2 из 6</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 2 из 4</div>
           <h2 className="text-xl sm:text-2xl font-bold text-ecto-dark leading-tight">
             Горячая вода и оборудование котельной
           </h2>

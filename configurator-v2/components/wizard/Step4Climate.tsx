@@ -55,7 +55,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
       <div className="flex items-start gap-3.5">
         <img src={sensorsIcon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 object-contain flex-shrink-0" />
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 4 из 6</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 4 из 4</div>
           <h2 className="text-xl sm:text-2xl font-bold text-ecto-dark leading-tight">
             Датчики температуры и термостаты
           </h2>
@@ -75,7 +75,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
           }`}
         >
           <span>
-            Для управления <strong>{answers.zones}</strong> зонами нужен датчик воздуха или термостат в каждую зону.
+            Для управления <strong>{answers.zones}</strong> зонами рекомендуется датчик воздуха или термостат в каждую зону.
           </span>
           <span className="font-bold whitespace-nowrap">
             Выбрано: {totalRoomPoints} из {answers.zones}
@@ -120,7 +120,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
           <div className="flex items-center justify-between bg-gray-50/80 border border-gray-100 rounded-xl px-4 py-3">
             <div>
               <div className="text-sm font-semibold text-ecto-dark">Беспроводные</div>
-              <div className="text-[11px] text-gray-500">Радиоканал 868 МГц (для ectoControl v.4.0)</div>
+              <div className="text-xs text-gray-500">Радиоканал 868 МГц (для ectoControl v.4.0)</div>
             </div>
             <Counter
               value={answers.wirelessRadioSensors}
@@ -135,7 +135,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
                 Беспроводные LoRa
                 <Helper text="Беспроводные датчики с увеличенным радиусом действия (до 300 м на открытой местности и до 100 м через ЖБ-перекрытия). Подходят для больших домов и соседних строений. В блок Start v.1.0 модуль LoRa уже встроен." />
               </div>
-              <div className="text-[11px] text-gray-500">
+              <div className="text-xs text-gray-500">
                 {selectedUnitId === 'ec01105'
                   ? 'Увеличенная дальность (встроено в Start v.1.0 без адаптера)'
                   : 'Увеличенная дальность до 300 м / ЖБ-перекрытия'}
@@ -228,7 +228,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
                   <div className="text-xs sm:text-sm font-medium text-ecto-dark">
                     Выносной датчик пола (NTC) для проводных термостатов
                   </div>
-                  <div className="text-[11px] text-gray-500">
+                  <div className="text-xs text-gray-500">
                     Закладывается в стяжку тёплого пола и подключается прямо к термостату
                   </div>
                 </div>
@@ -256,7 +256,7 @@ export const Step4Climate: React.FC<Step4ClimateProps> = ({
                     <div className="text-xs sm:text-sm font-semibold text-ecto-dark">
                       Свои термостаты («сухой контакт», без покупки)
                     </div>
-                    <div className="text-[11px] text-gray-500">
+                    <div className="text-xs text-gray-500">
                       Резервирует контактные входы системы под ваши термостаты
                     </div>
                   </div>

@@ -10,6 +10,8 @@ interface SearchableSelectProps {
   value: string;
   onChange: (value: string) => void;
   options: SelectOption[];
+  featuredOptions?: SelectOption[];
+  featuredLabel?: string;
   placeholder?: string;
   searchPlaceholder?: string;
   disabled?: boolean;
@@ -19,6 +21,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   value,
   onChange,
   options,
+  featuredOptions,
+  featuredLabel = 'Популярные',
   placeholder = 'Выберите...',
   searchPlaceholder = 'Поиск...',
   disabled = false,
@@ -47,13 +51,24 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
     }
   }, [isOpen]);
 
-  const selectedOption = options.find(o => o.value === value);
+  const selectedOption =
+    options.find(o => o.value === value) || featuredOptions?.find(o => o.value === value);
 
   const filteredOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter(o => o.value !== 'SEPARATOR' && o.label.toLowerCase().includes(q));
+    const list = q
+      ? options.filter(o => o.value !== 'SEPARATOR' && o.label.toLowerCase().includes(q))
+      : options;
+    const seen = new Set<string>();
+    return list.filter(o => {
+      if (o.value === 'SEPARATOR') return true;
+      if (seen.has(o.value)) return false;
+      seen.add(o.value);
+      return true;
+    });
   }, [options, query]);
+
+  const showFeatured = !query.trim() && Boolean(featuredOptions && featuredOptions.length > 0);
 
   return (
     <div className="relative" ref={containerRef}>
@@ -96,7 +111,43 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
               />
             </div>
           )}
-          <div className="max-h-60 overflow-y-auto custom-scrollbar py-1">
+
+          {showFeatured && (
+            <div className="px-3 pt-2.5 pb-2.5 border-b border-gray-100 bg-amber-50/30">
+              <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                {featuredLabel}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {featuredOptions!.map(option => {
+                  const active = value === option.value;
+                  return (
+                    <button
+                      key={`feat-${option.value}`}
+                      type="button"
+                      onClick={() => {
+                        onChange(option.value);
+                        setIsOpen(false);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[14px] font-semibold border transition-all cursor-pointer ${
+                        active
+                          ? 'bg-ecto-gold text-white border-ecto-gold shadow-xs'
+                          : 'bg-white text-ecto-dark border-gray-200 hover:border-ecto-gold hover:bg-amber-50/60'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="max-h-[410px] overflow-y-auto custom-scrollbar py-1">
+            {showFeatured && (
+              <div className="px-3.5 pt-1.5 pb-1 text-xs font-bold uppercase tracking-wider text-gray-400">
+                Все марки
+              </div>
+            )}
             {filteredOptions.length === 0 ? (
               <div className="px-4 py-3 text-sm text-gray-400 text-center">Ничего не найдено</div>
             ) : (

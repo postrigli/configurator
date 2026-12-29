@@ -57,7 +57,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
       {items.map((item, idx) => (
         <div
           key={item.id + idx}
-          className="flex items-start justify-between gap-2.5 text-xs border-b border-gray-100/80 pb-2.5 last:border-0"
+          className="flex items-start justify-between gap-2.5 text-[14px] border-b border-gray-100/80 pb-2.5 last:border-0"
         >
           <div className="w-10 h-10 rounded-lg bg-gray-50 border border-gray-100 flex-shrink-0 overflow-hidden flex items-center justify-center">
             {item.image ? (
@@ -73,7 +73,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
                 <span className="text-gray-400 font-normal italic ml-1">(рек.)</span>
               )}
             </div>
-            <div className="text-[11px] text-gray-400 mt-0.5 flex items-center gap-2">
+            <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-2">
               <span className="uppercase">{item.id}</span>
               <span>·</span>
               <span className="font-bold text-ecto-gold">
@@ -82,14 +82,14 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 flex-shrink-0">
-            <span className="px-2 py-0.5 rounded-md bg-gray-100 text-ecto-dark font-bold text-[11px] whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded-md bg-gray-100 text-ecto-dark font-bold text-xs whitespace-nowrap">
               {item.quantity} шт
             </span>
             {item.isManual && (
               <button
                 type="button"
                 onClick={() => onRemoveManual(item.id)}
-                className="text-red-400 hover:text-red-600 text-[11px] cursor-pointer"
+                className="text-red-400 hover:text-red-600 text-xs cursor-pointer"
                 title="Удалить позицию"
               >
                 Удалить
@@ -133,7 +133,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
             </span>
           </div>
           {totalModules > 0 && (
-            <div className="text-[11px] text-gray-400 mb-3.5">
+            <div className="text-xs text-gray-400 mb-3.5">
               Места на DIN-рейке: ~{Math.ceil(totalModules)} мод.
             </div>
           )}
@@ -152,7 +152,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
                 type="button"
                 onClick={handleDownloadPDF}
                 disabled={isGeneratingPDF}
-                className="py-2 px-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-ecto-dark hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+                className="py-2.5 px-2.5 rounded-xl border border-gray-200 text-[14px] font-semibold text-ecto-dark hover:bg-gray-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 {isGeneratingPDF ? 'PDF...' : 'Спецификация PDF'}
               </button>
@@ -160,13 +160,13 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
                 type="button"
                 onClick={handleDownloadWiring}
                 disabled={isGeneratingWiring}
-                className="py-2 px-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-ecto-dark hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+                className="py-2.5 px-2.5 rounded-xl border border-gray-200 text-[14px] font-semibold text-ecto-dark hover:bg-gray-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 {isGeneratingWiring ? 'Схема...' : 'Схема PDF'}
               </button>
             </div>
 
-            {currentStep < 7 ? (
+            {currentStep < 5 ? (
               <button
                 type="button"
                 onClick={onGoToResult}
@@ -189,13 +189,13 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
 
       {/* Мобильная фиксированная нижняя плашка мини-сметы */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-2.5 shadow-2xl no-print">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-[1680px] mx-auto flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
             className="text-left min-w-0 cursor-pointer"
           >
-            <div className="text-[11px] font-semibold text-gray-500 flex items-center gap-1.5 truncate">
+            <div className="text-xs font-semibold text-gray-500 flex items-center gap-1.5 truncate">
               <span
                 className={`w-2 h-2 rounded-full flex-shrink-0 ${
                   isStart ? 'bg-emerald-500' : 'bg-ecto-gold'
@@ -209,7 +209,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
             </div>
           </button>
 
-          {currentStep < 7 ? (
+          {currentStep < 5 ? (
             <button
               type="button"
               onClick={onGoToResult}
