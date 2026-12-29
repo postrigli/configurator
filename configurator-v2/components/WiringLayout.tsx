@@ -38,8 +38,11 @@ const s = StyleSheet.create({
   tip: { flexDirection: 'row', marginBottom: 2.5 },
 });
 
-// На схеме подпись короче, чем в таблице: «4 жилы 0,5 мм» → «4×0,5 мм».
-const shortCable = (c: string) => c.replace(/(\d+) жил[аы]?\s*/g, '$1×');
+// На схеме подпись короче, чем в таблице: «4 жилы 0,5 мм» → «4×0,5 мм», «сухой контакт, 2×0,75 мм» → «сух.конт., 2×0,75».
+const shortCable = (c: string) =>
+  c
+    .replace(/(\d+) жил[аы]?\s*/g, '$1×')
+    .replace(/сух(?:ой|\.)\s*контакт,\s*2×0,75\s*мм/i, 'сух.конт., 2×0,75');
 
 const LineSample: React.FC<{ kind: LineKind }> = ({ kind }) => {
   const st = LINE_STYLE[kind];

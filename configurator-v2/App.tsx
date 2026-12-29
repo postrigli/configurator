@@ -12,8 +12,6 @@ import { Step1HeatSource } from './components/wizard/Step1HeatSource';
 import { Step2BoilerRoom } from './components/wizard/Step2BoilerRoom';
 import { Step3Zoning } from './components/wizard/Step3Zoning';
 import { Step4Climate } from './components/wizard/Step4Climate';
-import { Step5Safety } from './components/wizard/Step5Safety';
-import { Step6Security } from './components/wizard/Step6Security';
 import { Step7Result } from './components/wizard/Step7Result';
 
 const App: React.FC = () => {
@@ -42,7 +40,7 @@ const App: React.FC = () => {
   };
 
   const goToStep = (step: number) => {
-    const clamped = Math.max(1, Math.min(7, step));
+    const clamped = Math.max(1, Math.min(5, step));
     setCurrentStep(clamped);
     if (cardTopRef.current) {
       const rect = cardTopRef.current.getBoundingClientRect();
@@ -105,17 +103,17 @@ const App: React.FC = () => {
         </button>
       </header>
 
-      <main className="flex-grow p-4 md:p-8 max-w-[1380px] mx-auto w-full" ref={cardTopRef}>
-        {/* Пошаговая навигация */}
-        <WizardProgress
-          currentStep={currentStep}
-          onSelectStep={goToStep}
-          answers={answers}
-        />
-
+      <main className="flex-grow p-4 md:p-6 xl:px-8 max-w-[1680px] mx-auto w-full" ref={cardTopRef}>
         <div className="flex flex-col lg:flex-row gap-7 items-start">
-          {/* Основная карточка текущего шага */}
-          <div className="w-full lg:w-[66%] bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-gray-100">
+          {/* Левая колонка: пошаговая навигация + карточка текущего шага */}
+          <div className="w-full lg:w-[66%]">
+            <WizardProgress
+              currentStep={currentStep}
+              onSelectStep={goToStep}
+              answers={answers}
+            />
+
+            <div className="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-gray-100">
             {currentStep === 1 && (
               <Step1HeatSource answers={answers} onUpdate={handleUpdate} />
             )}
@@ -133,17 +131,10 @@ const App: React.FC = () => {
               />
             )}
             {currentStep === 5 && (
-              <Step5Safety answers={answers} onUpdate={handleUpdate} />
-            )}
-            {currentStep === 6 && (
-              <Step6Security answers={answers} onUpdate={handleUpdate} />
-            )}
-            {currentStep === 7 && (
               <Step7Result
                 answers={answers}
                 resolution={resolution}
                 onUpdate={handleUpdate}
-                onSelectStep={goToStep}
                 onOpenManualAdd={() => setIsManualModalOpen(true)}
                 onRemoveManual={handleRemoveManual}
               />
@@ -151,9 +142,9 @@ const App: React.FC = () => {
 
             {/* Подсказка и кнопки навигации Назад / Далее */}
             <div className="mt-8 pt-6 border-t border-gray-100 space-y-4">
-              {currentStep < 7 && (
+              {currentStep < 5 && (
                 <p className="text-xs text-gray-400 text-center sm:text-right">
-                  {currentStep < 6
+                  {currentStep < 4
                     ? 'Если на этом шаге у вас нет задач — просто нажмите «Далее», чтобы перейти к следующему разделу.'
                     : 'Если на этом шаге у вас нет задач — просто нажмите «Посмотреть готовый комплект».'}
                 </p>
@@ -172,7 +163,7 @@ const App: React.FC = () => {
                   <div />
                 )}
 
-                {currentStep < 6 && (
+                {currentStep < 4 && (
                   <button
                     type="button"
                     onClick={() => goToStep(currentStep + 1)}
@@ -182,16 +173,17 @@ const App: React.FC = () => {
                   </button>
                 )}
 
-                {currentStep === 6 && (
+                {currentStep === 4 && (
                   <button
                     type="button"
-                    onClick={() => goToStep(7)}
+                    onClick={() => goToStep(5)}
                     className="px-7 py-3 rounded-xl bg-ecto-gold text-white font-bold text-sm sm:text-base hover:bg-[#e6aa00] shadow-md shadow-amber-100 transition-all cursor-pointer"
                   >
                     Посмотреть готовый комплект →
                   </button>
                 )}
               </div>
+            </div>
             </div>
           </div>
 
@@ -205,7 +197,7 @@ const App: React.FC = () => {
               onUpdateOrderNumber={val => handleUpdate({ customOrderNumber: val })}
               onOpenManualAdd={() => setIsManualModalOpen(true)}
               onRemoveManual={handleRemoveManual}
-              onGoToResult={() => goToStep(7)}
+              onGoToResult={() => goToStep(5)}
             />
           </div>
         </div>

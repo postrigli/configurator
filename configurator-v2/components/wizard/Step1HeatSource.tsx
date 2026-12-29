@@ -53,10 +53,15 @@ const connectionBadge = (brand: string, model: string) => {
 };
 
 export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpdate }) => {
-  const brandOptions = BOILER_BRANDS.map(b => ({
-    value: b.name === '------------------------------' ? 'SEPARATOR' : b.name,
+  const sepIdx = BOILER_BRANDS.findIndex(b => b.name === '------------------------------');
+  const featuredBrandOptions = (sepIdx > 0 ? BOILER_BRANDS.slice(0, sepIdx) : []).map(b => ({
+    value: b.name,
     label: b.name,
-    disabled: b.models.length === 0 && b.name !== '------------------------------',
+  }));
+  const brandOptions = (sepIdx >= 0 ? BOILER_BRANDS.slice(sepIdx + 1) : BOILER_BRANDS).map(b => ({
+    value: b.name,
+    label: b.name,
+    disabled: b.models.length === 0,
   }));
 
   const updateBoilerAt = (index: number, field: 'brand' | 'model', val: string) => {
@@ -149,6 +154,8 @@ export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpd
               value={entry.brand}
               onChange={val => updateBoilerAt(idx, 'brand', val)}
               options={brandOptions}
+              featuredOptions={featuredBrandOptions}
+              featuredLabel="Популярные марки"
               placeholder="Выберите или введите марку..."
               searchPlaceholder="Например: Baxi, Protherm, Vaillant..."
             />
@@ -175,7 +182,7 @@ export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpd
       <div className="flex items-start gap-3.5">
         <img src={boilerIcon} alt="" className="w-10 h-10 sm:w-12 sm:h-12 object-contain flex-shrink-0" />
         <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 1 из 6</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-ecto-gold mb-0.5">Шаг 1 из 4</div>
           <h2 className="text-xl sm:text-2xl font-bold text-ecto-dark leading-tight">
             Какой у вас источник тепла?
           </h2>
@@ -266,7 +273,7 @@ export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpd
                   }`}
                 >
                   <div>Простой запуск по реле (сухой контакт)</div>
-                  <div className="text-[11px] font-normal text-gray-500 mt-0.5">
+                  <div className="text-xs font-normal text-gray-500 mt-0.5">
                     Подходит для большинства электрокотлов в резерве
                   </div>
                 </button>
@@ -280,7 +287,7 @@ export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpd
                   }`}
                 >
                   <div>Указать точную модель второго котла</div>
-                  <div className="text-[11px] font-normal text-gray-500 mt-0.5">
+                  <div className="text-xs font-normal text-gray-500 mt-0.5">
                     Если резервный котёл тоже подключается по цифровой шине
                   </div>
                 </button>
@@ -309,7 +316,7 @@ export const Step1HeatSource: React.FC<Step1HeatSourceProps> = ({ answers, onUpd
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-ecto-gold text-sm font-bold text-ecto-dark hover:bg-amber-50/50 transition-colors cursor-pointer"
               >
                 <span className="text-ecto-gold text-lg leading-none">+</span>
-                Добавить ещё котёл в каскад (до 10)
+                Добавить ещё котёл в каскад
               </button>
             )}
             <p className="text-xs text-gray-500">

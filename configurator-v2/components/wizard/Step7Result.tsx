@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { OPTIONAL_ITEMS } from '../../constants';
 import {
   PlatformResolution,
@@ -7,25 +7,30 @@ import {
 } from '../../platformResolver';
 import { CartItem } from '../../types';
 import { useCartActions } from './useCartActions';
+import { Step5Safety } from './Step5Safety';
+import { Step6Security } from './Step6Security';
+import safetyIcon from '../../assets/icons/safety.png';
+import leakIcon from '../../assets/icons/leak.png';
 
 interface Step7ResultProps {
   answers: WizardAnswers;
   resolution: PlatformResolution;
   onUpdate: (patch: Partial<WizardAnswers>) => boolean | void;
-  onSelectStep: (step: number) => void;
   onOpenManualAdd: () => void;
   onRemoveManual: (productId: string) => void;
 }
+
+type AddonPanel = 'safety' | 'security' | null;
 
 export const Step7Result: React.FC<Step7ResultProps> = ({
   answers,
   resolution,
   onUpdate,
-  onSelectStep,
   onOpenManualAdd,
   onRemoveManual,
 }) => {
-  const { cartItems: items, selectedUnitId, canFitOnStart, v40Reasons, appState } = resolution;
+  const [openAddon, setOpenAddon] = useState<AddonPanel>(null);
+  const { cartItems: items, selectedUnitId, canFitOnStart, appState } = resolution;
   const isStart = selectedUnitId === 'ec01105';
   const baseUnitItem = items.find(i => i.id === selectedUnitId);
 
@@ -38,7 +43,7 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
     ReadyFileModal,
   } = useCartActions(items, appState, answers.customOrderNumber);
 
-  // Для показа точной разницы в стоимости при опции «Хочу систему с запасом (v.4.0)»
+  // Точная разница в стоимости при опции «Хочу систему с запасом (v.4.0)»
   const v40ComparisonDiff = useMemo(() => {
     if (!canFitOnStart) return 0;
     const startRes = resolvePlatform({ ...answers, forceV40: false });
@@ -53,6 +58,26 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
     (sum, item) => sum + (item.dinModules ? item.dinModules * item.quantity : 0),
     0,
   );
+
+  const safetyCount =
+    answers.gasSensors +
+    answers.coSensors +
+    answers.wiredSmokeSensors +
+    answers.wirelessSmokeSensors +
+    answers.pressureSensors +
+    answers.wiredLeakSensors +
+    answers.wirelessLeakSensors +
+    answers.wirelessLeakSensorsLora +
+    answers.neptun12 +
+    answers.neptun34 +
+    answers.neptun1;
+
+  const securityCount =
+    answers.wiredMotionSensors +
+    answers.wirelessMotionSensors +
+    answers.wiredSirens +
+    answers.combinedSirens +
+    answers.wirelessKeyfobs;
 
   // Группировка позиций для удобного чтения спецификации
   const groups = useMemo(() => {
@@ -77,95 +102,9 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
     ].filter(g => g.list.length > 0);
   }, [items]);
 
-  // Краткие карточки ответов для быстрого возврата на нужный шаг
-  const stepSummaries = [
-    {
-      step: 1,
-      label: 'Источник тепла',
-      text: answers.boilers[0]?.brand
-        ? `${answers.boilers[0].brand} ${answers.boilers[0].model}${
-            answers.boilerMode === 'backup'
-              ? ' + резерв'
-              : answers.boilerMode === 'cascade'
-                ? ` (каскад ${answers.boilers.length} шт.)`
-                : ''
-          }${answers.outdoorSensor ? ', ПЗА' : ''}`
-        : 'Котёл не указан',
-    },
-    {
-      step: 2,
-      label: 'Котельная и ГВС',
-      text:
-        [
-          answers.boilerPump > 0 ? `бойлер ×${answers.boilerPump}` : '',
-          answers.recirculationPump ? 'рециркуляция' : '',
-          answers.heatingPumps > 0 ? `насосы ×${answers.heatingPumps}` : '',
-          answers.mixingValves > 0 ? `смесители ×${answers.mixingValves}` : '',
-        ]
-          .filter(Boolean)
-          .join(', ') || 'Без доп. насосов',
-    },
-    {
-      step: 3,
-      label: 'Зонирование',
-      text:
-        answers.zones > 0
-          ? `${answers.zones} зон${
-              answers.zonesWithTwoSources > 0 ? ` (${answers.zonesWithTwoSources} с 2 контурами)` : ''
-            }`
-          : 'Только котел (насосы)',
-    },
-    {
-      step: 4,
-      label: 'Климат',
-      text:
-        [
-          answers.wiredSensors + answers.wirelessRadioSensors + answers.wirelessSensors > 0
-            ? `датчики воздуха ×${answers.wiredSensors + answers.wirelessRadioSensors + answers.wirelessSensors}`
-            : '',
-          answers.wiredThermostats + answers.wirelessThermostats > 0
-            ? `термостаты ×${answers.wiredThermostats + answers.wirelessThermostats}`
-            : '',
-          answers.floorSensors > 0 ? `в гильзе ×${answers.floorSensors}` : '',
-        ]
-          .filter(Boolean)
-          .join(', ') || 'Базовый состав',
-    },
-    {
-      step: 5,
-      label: 'Безопасность',
-      text:
-        [
-          answers.gasSensors > 0 ? `газ ×${answers.gasSensors}` : '',
-          answers.coSensors > 0 ? `CO ×${answers.coSensors}` : '',
-          answers.wiredSmokeSensors + answers.wirelessSmokeSensors > 0
-            ? `дым ×${answers.wiredSmokeSensors + answers.wirelessSmokeSensors}`
-            : '',
-          answers.pressureSensors > 0 ? `манометр ×${answers.pressureSensors}` : '',
-          answers.wiredLeakSensors + answers.wirelessLeakSensors + answers.wirelessLeakSensorsLora > 0
-            ? `протечка ×${answers.wiredLeakSensors + answers.wirelessLeakSensors + answers.wirelessLeakSensorsLora}`
-            : '',
-          answers.neptun12 + answers.neptun34 + answers.neptun1 > 0
-            ? `Neptun ×${answers.neptun12 + answers.neptun34 + answers.neptun1}`
-            : '',
-        ]
-          .filter(Boolean)
-          .join(', ') || 'Не выбрано',
-    },
-    {
-      step: 6,
-      label: 'Охрана',
-      text:
-        answers.wiredMotionSensors +
-          answers.wirelessMotionSensors +
-          answers.wiredSirens +
-          answers.combinedSirens +
-          answers.wirelessKeyfobs >
-        0
-          ? 'Охрана включена'
-          : 'Не требуется',
-    },
-  ];
+  const toggleAddon = (panel: Exclude<AddonPanel, null>) => {
+    setOpenAddon(prev => (prev === panel ? null : panel));
+  };
 
   return (
     <div className="space-y-7">
@@ -203,22 +142,17 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
             </h2>
             {isStart ? (
               <p className="text-xs sm:text-sm text-gray-600 mt-1.5 leading-relaxed">
-                Оптимальный выбор под ваши ответы: блок уже содержит встроенную цифровую шину для котла и дальнобойный радиомодуль LoRa — вы получаете полное управление со смартфона без переплаты за избыточные порты.
-              </p>
-            ) : canFitOnStart && answers.forceV40 ? (
-              <p className="text-xs sm:text-sm text-gray-600 mt-1.5 leading-relaxed">
-                Вы выбрали старшую платформу <strong>ectoControl v.4.0</strong> с запасом на будущее: к ней в любой момент можно докупить позонное управление комнатами, смесительные контуры, рециркуляцию и охранные датчики.
+                Умное управление котлом и бойлером для небольшого дома, встроенные цифровая шина для котлов и радиомодуль LoRa, простая настройка.
               </p>
             ) : (
-              <div className="text-xs sm:text-sm text-gray-700 mt-1.5 leading-relaxed">
-                <span className="font-semibold">Почему подобран ectoControl v.4.0: </span>
-                в вашей системе предусмотрены {v40Reasons.join(', ')}.
-              </div>
+              <p className="text-xs sm:text-sm text-gray-600 mt-1.5 leading-relaxed">
+                Максимальные возможности: управляет каскадом котлов и многоконтурным отоплением, режим охраны, раздельные зоны для перекрытия протечки, расширяемая архитектура.
+              </p>
             )}
           </div>
         </div>
 
-        {/* Опция ручного апгрейда «Хочу систему с запасом на будущее» (пункт 3 плана) */}
+        {/* Опция ручного апгрейда «Хочу систему с запасом на будущее» */}
         {canFitOnStart && (
           <div className="mt-5 pt-4 border-t border-gray-200/70">
             <label className="flex items-start sm:items-center justify-between gap-4 p-3.5 rounded-xl bg-white border border-gray-200 hover:border-ecto-gold transition-colors cursor-pointer select-none">
@@ -250,29 +184,141 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
         )}
       </div>
 
-      {/* Быстрая сводка ответов с переходом на редактирование любого шага */}
-      <div>
-        <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
-          Ваши параметры (нажмите, чтобы изменить)
+      {/* Дополнительные возможности: Безопасность и Охрана (Вариант А: аккордеоны прямо на странице) */}
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-lg font-bold text-ecto-dark">
+            Дополнить систему безопасностью и охраной
+          </h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            По желанию расширьте возможности вашего комплекта — датчики сразу добавятся в спецификацию и схему.
+          </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-          {stepSummaries.map(s => (
-            <button
-              key={s.step}
-              type="button"
-              onClick={() => onSelectStep(s.step)}
-              className="p-3 rounded-xl border border-gray-200/80 bg-gray-50/60 hover:bg-white hover:border-ecto-gold text-left transition-all cursor-pointer group"
-            >
-              <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 group-hover:text-ecto-gold">
-                <span>
-                  Шаг {s.step} · {s.label}
-                </span>
-                <span>Изм. ✎</span>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Карточка 1: Безопасность котельной и защита от протечек */}
+          <button
+            type="button"
+            onClick={() => toggleAddon('safety')}
+            className={`p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+              openAddon === 'safety' || safetyCount > 0
+                ? 'border-ecto-gold bg-amber-50/35 shadow-sm'
+                : 'border-gray-200/80 bg-white hover:border-ecto-gold/60'
+            }`}
+          >
+            <div>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <img src={leakIcon} alt="" className="w-8 h-8 object-contain flex-shrink-0" />
+                  <span className="font-bold text-sm sm:text-base text-ecto-dark leading-snug">
+                    Безопасность котельной и защита от протечек
+                  </span>
+                </div>
+                {safetyCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-ecto-gold text-white text-xs font-bold whitespace-nowrap flex-shrink-0">
+                    +{safetyCount}
+                  </span>
+                )}
               </div>
-              <div className="text-xs font-semibold text-ecto-dark mt-0.5 truncate">{s.text}</div>
-            </button>
-          ))}
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Мгновенные уведомления при утечке газа, угарного газа (CO), задымлении или падении давления. При протечке воды система сама перекроет краны Neptun.
+              </p>
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {['Газ', 'Угарный газ (CO)', 'Дым', 'Манометр', 'Протечка и краны Neptun'].map(tag => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-xs font-medium"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="text-xs font-bold text-ecto-gold flex items-center justify-between pt-2 border-t border-gray-100">
+              <span>{openAddon === 'safety' ? 'Свернуть настройки' : 'Настроить'}</span>
+              <span>{openAddon === 'safety' ? '▴' : '▾'}</span>
+            </div>
+          </button>
+
+          {/* Карточка 2: Охрана дома */}
+          <button
+            type="button"
+            onClick={() => toggleAddon('security')}
+            className={`p-4 sm:p-5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+              openAddon === 'security' || securityCount > 0
+                ? 'border-ecto-gold bg-amber-50/35 shadow-sm'
+                : 'border-gray-200/80 bg-white hover:border-ecto-gold/60'
+            }`}
+          >
+            <div>
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <img src={safetyIcon} alt="" className="w-8 h-8 object-contain flex-shrink-0" />
+                  <span className="font-bold text-sm sm:text-base text-ecto-dark leading-snug">
+                    Охрана дома
+                  </span>
+                </div>
+                {securityCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-ecto-gold text-white text-xs font-bold whitespace-nowrap flex-shrink-0">
+                    +{securityCount}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Используйте ту же систему как охранную сигнализацию: контроль проникновения в ваше отсутствие, громкая сирена и постановка на охрану с брелока.
+              </p>
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                {['Датчики движения', 'Сирены', 'Брелоки охраны'].map(tag => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 text-xs font-medium"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="text-xs font-bold text-ecto-gold flex items-center justify-between pt-2 border-t border-gray-100">
+              <span>{openAddon === 'security' ? 'Свернуть настройки' : 'Настроить'}</span>
+              <span>{openAddon === 'security' ? '▴' : '▾'}</span>
+            </div>
+          </button>
         </div>
+
+        {/* Раскрытая панель аккордеона */}
+        {openAddon === 'safety' && (
+          <div className="rounded-2xl border-2 border-ecto-gold/70 bg-gray-50/50 p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-bold text-base text-ecto-dark">
+                Безопасность котельной и защита от протечек
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenAddon(null)}
+                className="text-xs font-bold text-gray-500 hover:text-ecto-dark px-3 py-1.5 rounded-lg bg-white border border-gray-200 cursor-pointer"
+              >
+                Готово ▴
+              </button>
+            </div>
+            <Step5Safety answers={answers} onUpdate={onUpdate} embedded />
+          </div>
+        )}
+
+        {openAddon === 'security' && (
+          <div className="rounded-2xl border-2 border-ecto-gold/70 bg-gray-50/50 p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-bold text-base text-ecto-dark">Охрана дома</div>
+              <button
+                type="button"
+                onClick={() => setOpenAddon(null)}
+                className="text-xs font-bold text-gray-500 hover:text-ecto-dark px-3 py-1.5 rounded-lg bg-white border border-gray-200 cursor-pointer"
+              >
+                Готово ▴
+              </button>
+            </div>
+            <Step6Security answers={answers} onUpdate={onUpdate} embedded />
+          </div>
+        )}
       </div>
 
       {/* Полная спецификация по группам */}
