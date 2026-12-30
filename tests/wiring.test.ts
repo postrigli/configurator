@@ -226,10 +226,10 @@ test('calculateCart: v4.0 OpenTherm adds adapter, outdoor sensor, and ec01011 pe
   assert.equal(qtyOf(relayItems, 'ec01011'), 0);
 });
 
-test('calculateCart: Start with Baxi OpenTherm uses built-in digital bus and ec01124 bridge', () => {
+test('calculateCart: Start with Baxi OpenTherm uses built-in digital bus without separate ec01124', () => {
   const items = calculateCart(SAMPLES.D_start_baxi);
   assert.equal(qtyOf(items, 'ec01105'), 1);
-  assert.equal(qtyOf(items, 'ec01124'), 1);
+  assert.equal(qtyOf(items, 'ec01124'), 0);
   assert.equal(qtyOf(items, 'ec01057'), 0);
   assert.equal(qtyOf(items, 'ec01096'), 0);
   assert.equal(qtyOf(items, 'ec01060'), 0);

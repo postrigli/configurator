@@ -227,10 +227,10 @@ test('calculateCart: v4.0 OpenTherm adds adapter, outdoor sensor, and ec01011 pe
   assert.equal(qtyOf(relayItems, 'ec01011'), 0);
 });
 
-test('calculateCart: Start with Baxi OpenTherm uses built-in digital bus and ec01124 bridge', () => {
+test('calculateCart: Start with Baxi OpenTherm uses built-in digital bus without separate ec01124', () => {
   const items = calculateCart(SAMPLES.D_start_baxi);
   assert.equal(qtyOf(items, 'ec01105'), 1);
-  assert.equal(qtyOf(items, 'ec01124'), 1);
+  assert.equal(qtyOf(items, 'ec01124'), 0);
   assert.equal(qtyOf(items, 'ec01057'), 0);
   assert.equal(qtyOf(items, 'ec01096'), 0);
   assert.equal(qtyOf(items, 'ec01060'), 0);
@@ -640,8 +640,8 @@ test('resolvePlatform: auto-selects Start v.1.0 for simple home with LoRa air se
   assert.equal(res.canFitOnStart, true);
   assert.equal(res.selectedUnitId, 'ec01105');
   assert.equal(qtyOf(res.cartItems, 'ec01105'), 1);
-  // Baxi OpenTherm on Start gets ec01124 bridge, LoRa air sensors use built-in Start LoRa without ec01096
-  assert.equal(qtyOf(res.cartItems, 'ec01124'), 1);
+  // Baxi OpenTherm on Start uses built-in bus without separate ec01124, LoRa air sensors use built-in Start LoRa without ec01096
+  assert.equal(qtyOf(res.cartItems, 'ec01124'), 0);
   assert.equal(qtyOf(res.cartItems, 'ec01041'), 3);
   assert.equal(qtyOf(res.cartItems, 'ec01096'), 0);
 

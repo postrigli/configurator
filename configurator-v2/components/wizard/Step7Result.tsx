@@ -190,9 +190,6 @@ export const Step7Result: React.FC<Step7ResultProps> = ({
           <h3 className="text-lg font-bold text-ecto-dark">
             Дополнить систему безопасностью и охраной
           </h3>
-          <p className="text-xs text-gray-500 mt-0.5">
-            По желанию расширьте возможности вашего комплекта — датчики сразу добавятся в спецификацию и схему.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
