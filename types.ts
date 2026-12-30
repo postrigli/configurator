@@ -51,10 +51,11 @@ export interface CartItem extends Product {
 export interface AppState {
   baseUnitId?: 'ec01v40' | 'ec01105';
   backupBoiler?: boolean;
+  boilerCascade?: boolean;
   boilers: { brand: string; model: string; id: string }[];
   outdoorSensor: boolean;
   heatingPumps: number;
-  boilerPump: boolean;
+  boilerPump: number;
   recirculationPump: boolean;
   mixingValves: number; // Servo on 3-way valves
   
