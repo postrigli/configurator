@@ -75,8 +75,6 @@ export const calculateCart = (state: AppState): CartItem[] => {
     if (!type) return;
 
     if (isStart) {
-      const isBaxi = b.brand?.toLowerCase() === 'baxi';
-      
       // 1. DigitalBus connection types: OpenTherm, eBus, Navien, Rinnai, BSB
       if ([
         ConnectionType.OPENTHERM,
@@ -86,10 +84,6 @@ export const calculateCart = (state: AppState): CartItem[] => {
         ConnectionType.BSB
       ].includes(type)) {
         usage.DigitalBus += 1;
-        // 4. Baxi logic: if brand is Baxi and ConnectionType is OPENTHERM, add ec01124
-        if (isBaxi && type === ConnectionType.OPENTHERM) {
-          addItem('ec01124', 1);
-        }
       } 
       // 2. RELAY or CONTACTOR: consumes one RELAY port
       else if (type === ConnectionType.RELAY || type === ConnectionType.CONTACTOR) {

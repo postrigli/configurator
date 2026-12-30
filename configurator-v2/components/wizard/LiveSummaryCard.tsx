@@ -57,7 +57,7 @@ export const LiveSummaryCard: React.FC<LiveSummaryCardProps> = ({
       {items.map((item, idx) => (
         <div
           key={item.id + idx}
-          className="flex items-start justify-between gap-2.5 text-[14px] border-b border-gray-100/80 pb-2.5 last:border-0"
+          className="flex items-start justify-between gap-2.5 text-[15px] border-b border-gray-100/80 pb-2.5 last:border-0"
         >
           <div className="w-10 h-10 rounded-lg bg-gray-50 border border-gray-100 flex-shrink-0 overflow-hidden flex items-center justify-center">
             {item.image ? (
