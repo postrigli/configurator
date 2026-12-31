@@ -2,10 +2,12 @@ import React from 'react';
 import { AppState } from '../types';
 import { Counter } from './ui/Counter';
 import { Helper } from './ui/Helper';
+import safetyIcon from '../assets/icons/safety.png';
+import leakIcon from '../assets/icons/leak.png';
 
 interface SafetyProps {
   state: AppState;
-  onUpdate: (updates: Partial<AppState>) => void;
+  onUpdate: (updates: Partial<AppState>) => boolean | void;
 }
 
 export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
@@ -13,7 +15,14 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
 
   return (
     <div className="bg-white rounded-2xl p-4 md:p-8 shadow-sm border border-gray-100 mb-8">
-      <h3 className="text-xl font-bold uppercase mb-6 text-ecto-dark">Безопасность</h3>
+      <div className="flex items-center gap-2.5 sm:gap-3.5 mb-6">
+        <img
+          src={safetyIcon}
+          alt=""
+          className="w-9 h-9 sm:w-11 sm:h-11 object-contain flex-shrink-0"
+        />
+        <h3 className="text-lg sm:text-xl font-bold uppercase text-ecto-dark leading-tight">Безопасность</h3>
+      </div>
 
       {isStart ? (
         /* Simplified view for Start block */
@@ -22,6 +31,13 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
           <div className="flex flex-col justify-start space-y-4">
             <label className="font-bold block text-sm md:text-base text-ecto-lightgray uppercase tracking-wider">Датчики</label>
             
+            <div className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
+              <span className="text-sm md:text-base font-medium pr-2">Датчик утечки газа</span>
+              <div className="flex-shrink-0">
+                <Counter value={state.gasSensors} onChange={(v) => onUpdate({ gasSensors: v })} max={9} />
+              </div>
+            </div>
+
             <div className="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
               <span className="text-sm md:text-base font-medium pr-2">Дымовой проводной</span>
               <div className="flex-shrink-0">
@@ -106,7 +122,6 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                 <Counter 
                   value={state.gasSensors} 
                   onChange={(v) => onUpdate({ gasSensors: v })} 
-                  max={32} 
                 />
               </div>
             </div>
@@ -120,7 +135,6 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                 <Counter 
                   value={state.coSensors} 
                   onChange={(v) => onUpdate({ coSensors: v })} 
-                  max={32} 
                 />
               </div>
             </div>
@@ -131,7 +145,7 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                 <label className="font-bold block text-sm md:text-base text-ecto-lightgray uppercase tracking-wider">Пожарные датчики</label>
                 <div className="flex justify-between items-center py-2 border-b border-gray-50">
                     <span className="text-sm md:text-base font-medium pr-2">Проводной</span>
-                    <div className="flex-shrink-0"><Counter value={state.wiredSmokeSensors} onChange={(v) => onUpdate({ wiredSmokeSensors: v })} max={32} /></div>
+                    <div className="flex-shrink-0"><Counter value={state.wiredSmokeSensors} onChange={(v) => onUpdate({ wiredSmokeSensors: v })} /></div>
                 </div>
                 <div className="flex justify-between items-center py-2 border-b border-gray-50">
                     <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start">
@@ -141,7 +155,6 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                       <Counter 
                         value={state.wirelessSmokeSensors} 
                         onChange={(v) => onUpdate({ wirelessSmokeSensors: v })} 
-                        max={32} 
                       />
                     </div>
                 </div>
@@ -156,20 +169,27 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                       Манометр
                       <Helper text="Контактный манометр для контроля давления в системе отопления или водоснабжения. С ним ectoControl оповестит о низком или высоком давлении." />
                     </span>
-                    <div className="flex-shrink-0"><Counter value={state.pressureSensors} onChange={(v) => onUpdate({ pressureSensors: v })} max={32} /></div>
+                    <div className="flex-shrink-0"><Counter value={state.pressureSensors} onChange={(v) => onUpdate({ pressureSensors: v })} /></div>
                 </div>
              </div>
           </div>
 
           <div className="mt-10 pt-8 border-t border-gray-100">
-            <label className="font-bold block mb-6 text-ecto-dark text-base md:text-lg">Контроль протечки воды</label>
+            <div className="flex items-center gap-2.5 sm:gap-3 mb-6">
+              <img
+                src={leakIcon}
+                alt=""
+                className="w-8 h-8 sm:w-9 sm:h-9 object-contain flex-shrink-0"
+              />
+              <label className="font-bold block text-ecto-dark text-base md:text-lg leading-tight">Контроль протечки воды</label>
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
                  <div className="flex flex-col justify-start">
                    <h4 className="font-bold block mb-4 text-sm md:text-base uppercase text-ecto-lightgray tracking-wider">Датчики</h4>
                    <div className="flex justify-between items-center py-2 border-b border-gray-50">
                      <span className="text-sm md:text-base font-medium pr-2">Проводной</span>
-                     <div className="flex-shrink-0"><Counter value={state.wiredLeakSensors} onChange={(v) => onUpdate({ wiredLeakSensors: v })} max={32} /></div>
+                     <div className="flex-shrink-0"><Counter value={state.wiredLeakSensors} onChange={(v) => onUpdate({ wiredLeakSensors: v })} /></div>
                    </div>
                    <div className="flex justify-between items-center py-2 border-b border-gray-50">
                      <span className="text-sm md:text-base font-medium pr-2 flex flex-col items-start text-left">
@@ -179,7 +199,6 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                        <Counter 
                          value={state.wirelessLeakSensors} 
                          onChange={(v) => onUpdate({ wirelessLeakSensors: v })} 
-                         max={32} 
                        />
                      </div>
                    </div>
@@ -194,7 +213,6 @@ export const Safety: React.FC<SafetyProps> = ({ state, onUpdate }) => {
                        <Counter 
                          value={state.wirelessLeakSensorsLora} 
                          onChange={(v) => onUpdate({ wirelessLeakSensorsLora: v })} 
-                         max={32} 
                        />
                      </div>
                    </div>

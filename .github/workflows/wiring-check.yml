@@ -1,0 +1,26 @@
+# Проверка ветки со схемой подключения. Сама на Pages ничего не публикует:
+# после её успешного завершения workflow «Deploy to GitHub Pages» в main
+# собирает эту ветку в подпапку /configurator/wiring-codex/.
+name: Wiring branch check
+
+on:
+  push:
+    branches: [wiring_codex]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

@@ -1,17 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AppState, CartItem } from './types';
 import { calculateCart } from './logic';
+import { checkV40Limits, countNeptun } from './wiring/model';
 import { BoilerSection } from './components/BoilerSection';
 import { BoilerRoom } from './components/BoilerRoom';
 import { Zoning } from './components/Zoning';
 import { TemperatureSensors } from './components/TemperatureSensors';
 import { Safety } from './components/Safety';
 import { Cart } from './components/Cart';
-import { PrintLayout } from './components/PrintLayout';
+import { ComplexSystemModal } from './components/ComplexSystemModal';
 
 const getInitialState = (): AppState => ({
   baseUnitId: 'ec01v40',
   backupBoiler: false,
+  boilerCascade: false,
   boilers: [{ brand: '', model: '', id: 'init-1' }],
   outdoorSensor: false,
   heatingPumps: 0,
@@ -53,6 +55,7 @@ const getInitialState = (): AppState => ({
 // Пункты, которые ectoControl Start не поддерживает: при переходе на Start
 // они обнуляются, а прежние значения сохраняются в буфер до возврата на v4.0.
 const START_UNSUPPORTED_DEFAULTS: Partial<AppState> = {
+  boilerCascade: false,
   wirelessRadioSensors: 0,
   coSensors: 0,
   wirelessSmokeSensors: 0,
@@ -68,8 +71,7 @@ const START_UNSUPPORTED_DEFAULTS: Partial<AppState> = {
   zones: 0,
   zonesWithTwoSources: 0,
   manifoldServos: 0,
-  ntcFloorSensors: 0,
-  gasSensors: 0
+  ntcFloorSensors: 0
 };
 
 type V40Buffer = { saved: Partial<AppState>; boilers: AppState['boilers'] };
@@ -79,6 +81,7 @@ const App: React.FC = () => {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [showResetModal, setShowResetModal] = useState(false);
   const [showWarningModal, setShowWarningModal] = useState(false);
+  const [complexSystemReason, setComplexSystemReason] = useState<string | null>(null);
   const v40BufferRef = useRef<V40Buffer | null>(null);
 
   // Recalculate logic whenever state changes
@@ -95,17 +98,27 @@ const App: React.FC = () => {
     const nextState = { ...state, ...updates };
 
     if (nextState.baseUnitId === 'ec01105') {
+      if (nextState.manualItems.some(item => item.productId === 'ec01055' && item.quantity > 1)) {
+        setShowWarningModal(true);
+        return false;
+      }
       try {
         const nextCart = calculateCart(nextState);
 
-        // DOP units count: excludes base unit
+        // DOP units count: excludes base units and passive RS485 splitters (ec01033, ec01107)
         const dopCount = nextCart
-          .filter(item => item.consumesPort?.type === 'DOP' && item.id !== 'ec01105' && item.id !== 'ec01v40')
+          .filter(item =>
+            item.consumesPort?.type === 'DOP' &&
+            item.id !== 'ec01105' &&
+            item.id !== 'ec01v40' &&
+            item.id !== 'ec01033' &&
+            item.id !== 'ec01107'
+          )
           .reduce((sum, item) => sum + item.quantity, 0);
 
         if (dopCount > 32) {
           setShowWarningModal(true);
-          return;
+          return false;
         }
 
         // LORA units count: excludes base unit
@@ -115,38 +128,51 @@ const App: React.FC = () => {
 
         if (loraCount > 32) {
           setShowWarningModal(true);
-          return;
+          return false;
         }
 
         // Thermostats limit: ec01080 (wireless) and ec01091 (wired)
         if (nextState.wiredThermostats + nextState.wirelessThermostats > 1) {
           setShowWarningModal(true);
-          return;
+          return false;
         }
 
         // Neptun actuators limit: total of 3 max
-        if (nextState.neptun12 + nextState.neptun34 + nextState.neptun1 > 3) {
+        if (countNeptun(nextState) > 3) {
           setShowWarningModal(true);
-          return;
+          return false;
         }
 
         // CONTACT port usage limit check for Start (ec01105)
         const contactUsage = 
           nextState.ownThermostats +
+          nextState.gasSensors +
           nextState.pressureSensors * 2 +
           nextState.wiredSmokeSensors +
           nextState.wiredLeakSensors +
           nextState.wiredMotionSensors;
 
-        const manualContactUsage = nextCart
-          .filter(item => item.isManual && item.consumesPort?.type === 'CONTACT')
-          .reduce((sum, item) => sum + (item.consumesPort?.amount || 0) * item.quantity, 0);
+        const manualContactUsage = nextState.manualItems.reduce((sum, item) => {
+          const port = nextCart.find(product => product.id === item.productId)?.consumesPort;
+          return sum + (port?.type === 'CONTACT' ? port.amount * item.quantity : 0);
+        }, 0);
 
         const totalContactUsage = contactUsage + manualContactUsage;
 
         if (totalContactUsage > 9) {
           setShowWarningModal(true);
-          return;
+          return false;
+        }
+      } catch (e) {
+        console.error("Validation error", e);
+      }
+    } else {
+      try {
+        const nextCart = calculateCart(nextState);
+        const limitReason = checkV40Limits(nextState, nextCart);
+        if (limitReason) {
+          setComplexSystemReason(limitReason);
+          return false;
         }
       } catch (e) {
         console.error("Validation error", e);
@@ -154,6 +180,7 @@ const App: React.FC = () => {
     }
 
     setState(nextState);
+    return true;
   };
 
   const handleBaseUnitChange = (unitId: 'ec01v40' | 'ec01105') => {
@@ -161,16 +188,17 @@ const App: React.FC = () => {
 
     if (unitId === 'ec01105') {
       const keys = Object.keys(START_UNSUPPORTED_DEFAULTS) as (keyof AppState)[];
-      v40BufferRef.current = {
-        saved: Object.fromEntries(keys.map(k => [k, state[k]])) as Partial<AppState>,
-        boilers: state.boilers
-      };
-      setState({
-        ...state,
+      const switched = handleUpdate({
         ...START_UNSUPPORTED_DEFAULTS,
         baseUnitId: 'ec01105',
         boilers: state.boilers.slice(0, 1)
       });
+      if (switched) {
+        v40BufferRef.current = {
+          saved: Object.fromEntries(keys.map(k => [k, state[k]])) as Partial<AppState>,
+          boilers: state.boilers
+        };
+      }
     } else {
       const buffer = v40BufferRef.current;
       v40BufferRef.current = null;
@@ -301,6 +329,7 @@ const App: React.FC = () => {
                <BoilerSection
                  baseUnitId={state.baseUnitId || 'ec01v40'}
                  backupBoiler={state.backupBoiler || false}
+                 boilerCascade={state.boilerCascade || false}
                  boilerPump={state.boilerPump || false}
                  boilers={state.boilers}
                  outdoorSensor={state.outdoorSensor}
@@ -326,6 +355,7 @@ const App: React.FC = () => {
                   onHideItem={handleHideItem}
                   customOrderNumber={state.customOrderNumber}
                   onUpdateOrderNumber={(val) => handleUpdate({ customOrderNumber: val })}
+                  appState={state}
                 />
               </div>
             </div>
@@ -396,6 +426,11 @@ const App: React.FC = () => {
              </div>
           </div>
         )}
+        <ComplexSystemModal
+          isOpen={Boolean(complexSystemReason)}
+          reason={complexSystemReason || undefined}
+          onClose={() => setComplexSystemReason(null)}
+        />
       </div>
     </>
   );
